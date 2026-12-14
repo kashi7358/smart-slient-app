@@ -30,6 +30,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity: FlutterActivity() {
     private val CHANNEL = "com.kawiish.smartsilent/device_compatibility"
     private val LOCATION_REQ_CODE = 5001
+    private val NOTIF_REQ_CODE = 5002
     private var pendingLocationResult: MethodChannel.Result? = null
     private var activeLocationListener: LocationListener? = null
     private var activeLocationManager: LocationManager? = null
@@ -172,7 +173,7 @@ class MainActivity: FlutterActivity() {
                         try {
                             when (mode) {
                                 "silent" -> {
-                                    // Use Vibrate instead of Silent so DND is not triggered
+                                    // Use Vibrate instead of Silent so Android OS does not turn on DND
                                     am.ringerMode = AudioManager.RINGER_MODE_VIBRATE
                                     result.success("vibrate")
                                 }
@@ -323,6 +324,50 @@ class MainActivity: FlutterActivity() {
                         startActivity(intent)
                     } catch (_: Exception) {}
                     result.success(null)
+                }
+                "schedulePrayerNotifications" -> {
+                    try {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            val granted = ContextCompat.checkSelfPermission(
+                                this,
+                                Manifest.permission.POST_NOTIFICATIONS
+                            ) == PackageManager.PERMISSION_GRANTED
+                            if (!granted) {
+                                ActivityCompat.requestPermissions(
+                                    this,
+                                    arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                                    NOTIF_REQ_CODE
+                                )
+                            }
+                        }
+                        val items = call.argument<List<Map<String, Any>>>("prayers") ?: emptyList()
+                        for (item in items) {
+                            val id = (item["id"] as? Number)?.toInt() ?: continue
+                            val name = item["name"] as? String ?: "Prayer"
+                            val hour = (item["hour"] as? Number)?.toInt() ?: continue
+                            val minute = (item["minute"] as? Number)?.toInt() ?: continue
+                            PrayerNotificationReceiver.scheduleDailyPrePrayer(
+                                context = applicationContext,
+                                notifId = id,
+                                prayerName = name,
+                                hour = hour,
+                                minute = minute
+                            )
+                        }
+                        result.success(true)
+                    } catch (_: Exception) {
+                        result.success(false)
+                    }
+                }
+                "cancelPrayerNotifications" -> {
+                    try {
+                        for (id in 2101..2105) {
+                            PrayerNotificationReceiver.cancelNotificationAlarm(applicationContext, id)
+                        }
+                        result.success(true)
+                    } catch (_: Exception) {
+                        result.success(false)
+                    }
                 }
                 else -> {
                     result.notImplemented()

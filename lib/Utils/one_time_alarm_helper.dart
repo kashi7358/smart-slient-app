@@ -12,7 +12,7 @@ void oneTimeSilentStartCallback() async {
   WidgetsFlutterBinding.ensureInitialized();
   debugPrint('[SmartSilent] oneTimeSilentStartCallback fired');
   await SoundControlHelper.ensureHiveInitialized();
-  await OneTimeAlarmHelper.handleOneTimeStart(vibrate: true);
+  await OneTimeAlarmHelper.handleOneTimeStart(vibrate: false);
 }
 
 @pragma('vm:entry-point')
@@ -37,7 +37,7 @@ void scheduleSilentCallback() async {
   WidgetsFlutterBinding.ensureInitialized();
   debugPrint('[SmartSilent] scheduleSilentCallback fired');
   await SoundControlHelper.ensureHiveInitialized();
-  await OneTimeAlarmHelper.handleOneTimeStart(vibrate: true);
+  await OneTimeAlarmHelper.handleOneTimeStart(vibrate: false);
 }
 
 @pragma('vm:entry-point')

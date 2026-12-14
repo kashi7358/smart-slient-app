@@ -187,22 +187,23 @@ class _SettingsState extends State<Settings> with WidgetsBindingObserver {
         statusBarIconBrightness: Brightness.dark,
       ),
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8FAFC),
+        backgroundColor: AppColors.kbg,
         appBar: AppBar(
-          backgroundColor: Colors.transparent,
+          backgroundColor: AppColors.kbg,
+          surfaceTintColor: Colors.transparent,
           elevation: 0,
           leading: Padding(
             padding: const EdgeInsets.all(8.0),
             child: Material(
               color: Colors.white,
               shape: const CircleBorder(),
-              elevation: 2,
-              shadowColor: Colors.black.withOpacity(0.08),
+              elevation: 1.5,
+              shadowColor: AppColors.kPrimary.withOpacity(0.12),
               child: InkWell(
                 customBorder: const CircleBorder(),
                 onTap: () => Navigator.pop(context),
                 child: const Center(
-                  child: Icon(Icons.arrow_back_ios_new_rounded, color: Color(0xFF0F172A), size: 18),
+                  child: Icon(Icons.arrow_back_ios_new_rounded, color: AppColors.kTextColor, size: 17),
                 ),
               ),
             ),
@@ -210,9 +211,9 @@ class _SettingsState extends State<Settings> with WidgetsBindingObserver {
           title: const Text(
             'Settings',
             style: TextStyle(
-              fontSize: 19,
+              fontSize: 18.5,
               fontWeight: FontWeight.bold,
-              color: Color(0xFF0F172A),
+              color: AppColors.kTextColor,
               letterSpacing: -0.3,
             ),
           ),
@@ -220,40 +221,40 @@ class _SettingsState extends State<Settings> with WidgetsBindingObserver {
         ),
         body: ListView(
           physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
           children: [
-            // Human-Designed Executive Status Banner
+            // Compact Executive Status Banner
             Container(
-              padding: const EdgeInsets.all(18),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                  colors: [AppColors.kPrimary, AppColors.kPrimaryLight],
+                  colors: [AppColors.kPrimaryDark, AppColors.kPrimary, AppColors.kPrimaryLight],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
-                borderRadius: BorderRadius.circular(22),
+                borderRadius: BorderRadius.circular(18),
                 boxShadow: [
                   BoxShadow(
-                    color: AppColors.kPrimary.withOpacity(0.32),
-                    blurRadius: 16,
-                    offset: const Offset(0, 7),
+                    color: AppColors.kPrimary.withOpacity(0.28),
+                    blurRadius: 14,
+                    offset: const Offset(0, 6),
                   ),
                 ],
               ),
               child: Row(
                 children: [
                   Container(
-                    width: 52,
-                    height: 52,
+                    width: 42,
+                    height: 42,
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.2),
-                      shape: BoxShape.circle,
+                      color: Colors.white.withOpacity(0.18),
+                      borderRadius: BorderRadius.circular(12),
                     ),
                     child: const Center(
-                      child: Icon(Icons.notifications_active_rounded, color: Colors.white, size: 28),
+                      child: Icon(Icons.notifications_active_rounded, color: Colors.white, size: 22),
                     ),
                   ),
-                  const SizedBox(width: 14),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -261,8 +262,8 @@ class _SettingsState extends State<Settings> with WidgetsBindingObserver {
                         Row(
                           children: [
                             Container(
-                              width: 8,
-                              height: 8,
+                              width: 7,
+                              height: 7,
                               decoration: const BoxDecoration(
                                 color: Color(0xFF4ADE80),
                                 shape: BoxShape.circle,
@@ -273,19 +274,20 @@ class _SettingsState extends State<Settings> with WidgetsBindingObserver {
                               'Smart Silent Active',
                               style: TextStyle(
                                 color: Colors.white,
-                                fontSize: 15,
+                                fontSize: 14.5,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 3),
+                        const SizedBox(height: 2),
                         Text(
-                          'Automatically silencing phone during prayers & schedules',
+                          'Auto-silencing during prayers & schedules',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            color: Colors.white.withOpacity(0.9),
-                            fontSize: 12,
-                            height: 1.25,
+                            color: Colors.white.withOpacity(0.88),
+                            fontSize: 11.5,
                           ),
                         ),
                       ],
@@ -295,308 +297,264 @@ class _SettingsState extends State<Settings> with WidgetsBindingObserver {
               ),
             ),
 
-            const SizedBox(height: 24),
+            const SizedBox(height: 18),
 
-            // Section: CORE PERMISSION & RELIABILITY
-            const Padding(
-              padding: EdgeInsets.only(left: 4, bottom: 8),
-              child: Text(
-                'SYSTEM PERMISSIONS & COMPATIBILITY',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF94A3B8),
-                  letterSpacing: 0.8,
-                ),
-              ),
-            ),
-
-            // 1. Do Not Disturb Permission Card
-            _buildHumanCard(
-              icon: Icons.do_not_disturb_on_rounded,
-              iconColor: AppColors.kPrimary,
-              iconBgColor: const Color(0xFFE0F2FE),
-              title: 'Do Not Disturb (DND) Access',
-              subtitle: _isDndGranted
-                  ? 'Permission active. Device will silence automatically.'
-                  : 'Tap to allow. Required for automated silent switching.',
-              trailingWidget: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: _isDndGranted ? const Color(0xFFDCFCE7) : const Color(0xFFFEF3C7),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      _isDndGranted ? Icons.check_circle_rounded : Icons.info_outline_rounded,
-                      size: 13,
-                      color: _isDndGranted ? const Color(0xFF16A34A) : const Color(0xFFD97706),
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      _isDndGranted ? 'Allowed' : 'Configure',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: _isDndGranted ? const Color(0xFF16A34A) : const Color(0xFFD97706),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              onTap: () async {
-                await DeviceCompatibilityHelper.openDndSettings();
-                await Future.delayed(const Duration(milliseconds: 500));
-                _checkAllPermissions();
-              },
-            ),
-
-            const SizedBox(height: 10),
-
-            // 2. Battery Optimization (Unrestricted) Card
-            _buildHumanCard(
-              icon: Icons.battery_charging_full_rounded,
-              iconColor: const Color(0xFF10B981),
-              iconBgColor: const Color(0xFFD1FAE5),
-              title: 'Battery Optimization',
-              subtitle: _isBatteryOptimizedIgnored
-                  ? 'Unrestricted background active. Alarms will fire on time.'
-                  : 'Tap to allow unrestricted battery. Prevents Android from killing alarms.',
-              trailingWidget: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: _isBatteryOptimizedIgnored ? const Color(0xFFDCFCE7) : const Color(0xFFFEF3C7),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      _isBatteryOptimizedIgnored ? Icons.check_circle_rounded : Icons.info_outline_rounded,
-                      size: 13,
-                      color: _isBatteryOptimizedIgnored ? const Color(0xFF16A34A) : const Color(0xFFD97706),
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      _isBatteryOptimizedIgnored ? 'Allowed' : 'Configure',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: _isBatteryOptimizedIgnored ? const Color(0xFF16A34A) : const Color(0xFFD97706),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              onTap: () async {
-                await DeviceCompatibilityHelper.requestIgnoreBatteryOptimizations();
-                await Future.delayed(const Duration(milliseconds: 500));
-                _checkAllPermissions();
-              },
-            ),
-
-            // 3. Exact Alarms Card (Only shown if permission is missing / blocked)
-            if (!_canExactAlarms)
-              Padding(
-                padding: const EdgeInsets.only(top: 10),
-                child: _buildHumanCard(
-                  icon: Icons.alarm_on_rounded,
-                  iconColor: const Color(0xFF8B5CF6),
-                  iconBgColor: const Color(0xFFEDE9FE),
-                  title: 'Exact Alarms Permission',
-                  subtitle: 'Tap to allow exact alarms so prayers & meetings trigger right on time.',
-                  trailingWidget: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFEF3C7),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.info_outline_rounded,
-                          size: 13,
-                          color: Color(0xFFD97706),
-                        ),
-                        SizedBox(width: 4),
-                        Text(
-                          'Configure',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFFD97706),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+            // Section 1: SYSTEM PERMISSIONS & COMPATIBILITY
+            _buildSectionHeader('SYSTEM PERMISSIONS'),
+            _buildGroupedCard(
+              children: [
+                _buildSettingTile(
+                  icon: Icons.do_not_disturb_on_rounded,
+                  iconColor: AppColors.kPrimary,
+                  iconBgColor: AppColors.kSecondary,
+                  title: 'Do Not Disturb Access',
+                  subtitle: _isDndGranted
+                      ? 'Active for automated sound switching'
+                      : 'Required for silent & vibrate profiles',
+                  trailingWidget: _buildStatusPill(_isDndGranted),
                   onTap: () async {
-                    await DeviceCompatibilityHelper.requestScheduleExactAlarm();
+                    await DeviceCompatibilityHelper.openDndSettings();
                     await Future.delayed(const Duration(milliseconds: 500));
                     _checkAllPermissions();
                   },
                 ),
-              ),
-
-            const SizedBox(height: 10),
-
-            // 4. Brand Autostart & Background Guide (Only shown if manufacturer is known and supported)
-            if (_deviceManufacturer.isNotEmpty &&
-                _deviceManufacturer.toLowerCase() != 'unknown' &&
-                !_deviceManufacturer.toLowerCase().contains('unknown'))
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: _buildHumanCard(
-                  icon: Icons.phonelink_setup_rounded,
-                  iconColor: const Color(0xFFF59E0B),
-                  iconBgColor: const Color(0xFFFEF3C7),
-                  title: '$_deviceManufacturer Background Settings',
-                  subtitle: 'Allow Autostart & lock app in memory to prevent your phone from killing silent mode.',
-                  trailingWidget: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Color(0xFF94A3B8)),
+                _buildSettingTile(
+                  icon: Icons.battery_charging_full_rounded,
+                  iconColor: const Color(0xFF10B981),
+                  iconBgColor: const Color(0xFFD1FAE5),
+                  title: 'Battery Optimization',
+                  subtitle: _isBatteryOptimizedIgnored
+                      ? 'Unrestricted background enabled'
+                      : 'Allow unrestricted battery for alarms',
+                  trailingWidget: _buildStatusPill(_isBatteryOptimizedIgnored),
                   onTap: () async {
-                    await DeviceCompatibilityHelper.openAutoStartSettings();
+                    await DeviceCompatibilityHelper.requestIgnoreBatteryOptimizations();
+                    await Future.delayed(const Duration(milliseconds: 500));
+                    _checkAllPermissions();
                   },
                 ),
-              ),
+                if (!_canExactAlarms)
+                  _buildSettingTile(
+                    icon: Icons.alarm_on_rounded,
+                    iconColor: AppColors.kPrimaryLight,
+                    iconBgColor: AppColors.kSecondary,
+                    title: 'Exact Alarms Permission',
+                    subtitle: 'Needed so schedules fire right on time',
+                    trailingWidget: _buildStatusPill(false),
+                    onTap: () async {
+                      await DeviceCompatibilityHelper.requestScheduleExactAlarm();
+                      await Future.delayed(const Duration(milliseconds: 500));
+                      _checkAllPermissions();
+                    },
+                  ),
+                if (_deviceManufacturer.isNotEmpty &&
+                    _deviceManufacturer.toLowerCase() != 'unknown' &&
+                    !_deviceManufacturer.toLowerCase().contains('unknown'))
+                  _buildSettingTile(
+                    icon: Icons.phonelink_setup_rounded,
+                    iconColor: const Color(0xFFF59E0B),
+                    iconBgColor: const Color(0xFFFEF3C7),
+                    title: '$_deviceManufacturer Background',
+                    subtitle: 'Allow Auto-Start to keep alarms alive',
+                    trailingWidget: const Icon(Icons.chevron_right_rounded, size: 20, color: Color(0xFF94A3B8)),
+                    onTap: () async {
+                      await DeviceCompatibilityHelper.openAutoStartSettings();
+                    },
+                  ),
+              ],
+            ),
 
-            const SizedBox(height: 10),
+            const SizedBox(height: 16),
 
-            // Section: SCHEDULES & SHORTCUTS
-            const Padding(
-              padding: EdgeInsets.only(left: 4, bottom: 8),
-              child: Text(
-                'QUICK SHORTCUTS',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF94A3B8),
-                  letterSpacing: 0.8,
+            // Section 2: QUICK SHORTCUTS
+            _buildSectionHeader('PREFERENCES & SUPPORT'),
+            _buildGroupedCard(
+              children: [
+                _buildSettingTile(
+                  icon: Icons.mosque_rounded,
+                  iconColor: AppColors.kPrimary,
+                  iconBgColor: AppColors.kSecondary,
+                  title: 'Prayer Timings',
+                  subtitle: 'Fajr, Zuhr, Asr, Maghrib & Isha windows',
+                  trailingWidget: const Icon(Icons.chevron_right_rounded, size: 20, color: Color(0xFF94A3B8)),
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (context) => const CreateNemaz()),
+                    );
+                  },
                 ),
-              ),
-            ),
-
-            // Prayer Timings Shortcut Card
-            _buildHumanCard(
-              icon: Icons.mosque_rounded,
-              iconColor: AppColors.kPrimaryLight,
-              iconBgColor: const Color(0xFFCCFBF1),
-              title: 'Prayer Timings & Preferences',
-              subtitle: 'Configure daily silent window for Fajr, Zuhr, Asr, Maghrib, and Isha.',
-              trailingWidget: const Icon(Icons.arrow_forward_ios_rounded, size: 15, color: Color(0xFF94A3B8)),
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (context) => const CreateNemaz()),
-                );
-              },
-            ),
-
-            const SizedBox(height: 10),
-
-            // Help & Guide Card
-            _buildHumanCard(
-              icon: Icons.help_outline_rounded,
-              iconColor: const Color(0xFF8B5CF6),
-              iconBgColor: const Color(0xFFEDE9FE),
-              title: 'Help & User Guide',
-              subtitle: 'Learn how automated silence scheduler works and troubleshooting tips.',
-              trailingWidget: const Icon(Icons.arrow_forward_ios_rounded, size: 15, color: Color(0xFF94A3B8)),
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (context) => Help()),
-                );
-              },
-            ),
-
-            const SizedBox(height: 20),
-
-            // Section: DATA & PRIVACY
-            const Padding(
-              padding: EdgeInsets.only(left: 4, bottom: 8),
-              child: Text(
-                'DATA & PRIVACY',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF94A3B8),
-                  letterSpacing: 0.8,
+                _buildSettingTile(
+                  icon: Icons.help_outline_rounded,
+                  iconColor: AppColors.kPrimaryLight,
+                  iconBgColor: AppColors.kSecondary,
+                  title: 'Help & User Guide',
+                  subtitle: 'Setup tips and troubleshooting',
+                  trailingWidget: const Icon(Icons.chevron_right_rounded, size: 20, color: Color(0xFF94A3B8)),
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (context) => Help()),
+                    );
+                  },
                 ),
-              ),
+              ],
             ),
 
-            // Privacy Policy Card
-            _buildHumanCard(
-              icon: Icons.privacy_tip_outlined,
-              iconColor: const Color(0xFF059669),
-              iconBgColor: const Color(0xFFD1FAE5),
-              title: 'Privacy Policy',
-              subtitle: 'Learn how your data is protected offline on your device.',
-              trailingWidget: const Icon(Icons.arrow_forward_ios_rounded, size: 15, color: Color(0xFF94A3B8)),
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (context) => const PrivacyPolicyScreen()),
-                );
-              },
+            const SizedBox(height: 16),
+
+            // Section 3: DATA & PRIVACY
+            _buildSectionHeader('DATA & PRIVACY'),
+            _buildGroupedCard(
+              children: [
+                _buildSettingTile(
+                  icon: Icons.privacy_tip_outlined,
+                  iconColor: const Color(0xFF059669),
+                  iconBgColor: const Color(0xFFD1FAE5),
+                  title: 'Privacy Policy',
+                  subtitle: 'Offline storage & data protection',
+                  trailingWidget: const Icon(Icons.chevron_right_rounded, size: 20, color: Color(0xFF94A3B8)),
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (context) => const PrivacyPolicyScreen()),
+                    );
+                  },
+                ),
+                _buildSettingTile(
+                  icon: Icons.restart_alt_rounded,
+                  iconColor: const Color(0xFFEF4444),
+                  iconBgColor: const Color(0xFFFEE2E2),
+                  title: 'Reset App Data',
+                  subtitle: 'Cancel all alarms and restore defaults',
+                  trailingWidget: const Icon(Icons.chevron_right_rounded, size: 20, color: Color(0xFFEF4444)),
+                  onTap: () => _showResetConfirmation(context),
+                ),
+              ],
             ),
 
-            const SizedBox(height: 10),
+            const SizedBox(height: 24),
 
-            // Reset App Data Card (Danger Zone)
-            _buildHumanCard(
-              icon: Icons.restart_alt_rounded,
-              iconColor: const Color(0xFFEF4444),
-              iconBgColor: const Color(0xFFFEE2E2),
-              title: 'Reset App Data',
-              subtitle: 'Cancel all active alarms and restore initial defaults.',
-              trailingWidget: const Icon(Icons.chevron_right_rounded, color: Color(0xFFEF4444), size: 22),
-              onTap: () => _showResetConfirmation(context),
-            ),
-
-            const SizedBox(height: 36),
-
-            // Human Touch App Footer
+            // Clean Footer
             Center(
               child: Column(
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFE2E8F0),
+                      color: AppColors.kSecondary,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: const Text(
-                      'Smart Silent • v1.0.7',
+                      'Smart Silent • v1.0.8',
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: 11.5,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF475569),
+                        color: AppColors.kPrimary,
                       ),
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 5),
                   const Text(
                     'Crafted for peaceful prayer and focused moments',
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: 11.5,
                       color: Color(0xFF94A3B8),
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 12),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildHumanCard({
+  Widget _buildSectionHeader(String title) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4, bottom: 7),
+      child: Text(
+        title,
+        style: const TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.bold,
+          color: Color(0xFF94A3B8),
+          letterSpacing: 0.75,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildGroupedCard({required List<Widget> children}) {
+    final List<Widget> divided = [];
+    for (int i = 0; i < children.length; i++) {
+      divided.add(children[i]);
+      if (i < children.length - 1) {
+        divided.add(
+          const Divider(
+            height: 1,
+            thickness: 1,
+            indent: 60,
+            color: AppColors.kBorder,
+          ),
+        );
+      }
+    }
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.kBorder, width: 1),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x060F172A),
+            blurRadius: 10,
+            offset: Offset(0, 3),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: divided,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStatusPill(bool isGranted) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: isGranted ? const Color(0xFFDCFCE7) : const Color(0xFFFEF3C7),
+        borderRadius: BorderRadius.circular(9),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            isGranted ? Icons.check_circle_rounded : Icons.info_outline_rounded,
+            size: 12.5,
+            color: isGranted ? const Color(0xFF16A34A) : const Color(0xFFD97706),
+          ),
+          const SizedBox(width: 4),
+          Text(
+            isGranted ? 'Allowed' : 'Configure',
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.bold,
+              color: isGranted ? const Color(0xFF16A34A) : const Color(0xFFD97706),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSettingTile({
     required IconData icon,
     required Color iconColor,
     required Color iconBgColor,
@@ -605,70 +563,59 @@ class _SettingsState extends State<Settings> with WidgetsBindingObserver {
     Widget? trailingWidget,
     VoidCallback? onTap,
   }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFF1F5F9), width: 1.4),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x080F172A),
-            blurRadius: 10,
-            offset: Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(20),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-            child: Row(
-              children: [
-                Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                    color: iconBgColor,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Center(
-                    child: Icon(icon, color: iconColor, size: 23),
-                  ),
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: iconBgColor,
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF0F172A),
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        subtitle,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: Color(0xFF64748B),
-                          height: 1.35,
-                        ),
-                      ),
-                    ],
-                  ),
+                child: Center(
+                  child: Icon(icon, color: iconColor, size: 19),
                 ),
-                if (trailingWidget != null) ...[
-                  const SizedBox(width: 10),
-                  trailingWidget,
-                ],
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.kTextColor,
+                      ),
+                    ),
+                    const SizedBox(height: 1.5),
+                    Text(
+                      subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.kSubText,
+                        height: 1.25,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (trailingWidget != null) ...[
+                const SizedBox(width: 8),
+                trailingWidget,
               ],
-            ),
+            ],
           ),
         ),
       ),

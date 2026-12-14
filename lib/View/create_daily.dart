@@ -102,22 +102,10 @@ class _CreateDailyState extends State<CreateDaily> {
   }
 
   Future<TimeOfDay?> _pickTime(TimeOfDay initialTime) async {
-    return await showTimePicker(
+    return await showProTimePicker(
       context: context,
       initialTime: initialTime,
-      builder: (context, child) {
-        return Theme(
-          data: ThemeData.light().copyWith(
-            colorScheme: const ColorScheme.light(
-              primary: AppColors.kPrimary,
-              onPrimary: Colors.white,
-              surface: Colors.white,
-              onSurface: Color(0xFF1E293B),
-            ),
-          ),
-          child: child!,
-        );
-      },
+      title: 'Select Meeting Time',
     );
   }
 
@@ -225,62 +213,117 @@ class _CreateDailyState extends State<CreateDaily> {
         ),
         body: SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // Top Info Card (Royal Purple matching app logo)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [AppColors.kPrimaryDark, AppColors.kPrimary, AppColors.kPrimaryLight],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(18),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.kPrimary.withOpacity(0.28),
+                      blurRadius: 14,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.18),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Center(
+                        child: Icon(Icons.groups_rounded, color: Colors.white, size: 22),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Meeting Schedule',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
+                          ),
+                          SizedBox(height: 2),
+                          Text(
+                            'Auto-silent on your selected weekly days',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: Colors.white70,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 18),
+
               // Meeting Title
               const Text(
                 'Meeting / Task Name',
                 style: TextStyle(
-                  fontSize: 14.5,
+                  fontSize: 13,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF1E293B),
+                  color: AppColors.kTextColor,
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 7),
               Container(
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x0D000000),
-                      blurRadius: 8,
-                      offset: Offset(0, 3),
-                    ),
-                  ],
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.kBorder),
                 ),
                 child: TextField(
                   controller: nameController,
                   style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF1E293B),
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.kTextColor,
                   ),
                   decoration: InputDecoration(
-                    prefixIcon: const Icon(Icons.business_center_outlined, color: AppColors.kPrimary, size: 22),
+                    prefixIcon: const Icon(Icons.business_center_outlined, color: AppColors.kPrimary, size: 20),
                     hintText: 'e.g., Weekly Team Sync, Class, Gym',
                     hintStyle: TextStyle(
-                      fontSize: 14,
+                      fontSize: 13.5,
                       color: Colors.grey.shade400,
                       fontWeight: FontWeight.normal,
                     ),
                     border: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                   ),
                 ),
               ),
 
-              const SizedBox(height: 22),
+              const SizedBox(height: 18),
 
               // Time Selection (Start & End)
               const Text(
                 'Schedule Timings',
                 style: TextStyle(
-                  fontSize: 14.5,
+                  fontSize: 13,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF1E293B),
+                  color: AppColors.kTextColor,
                 ),
               ),
               const SizedBox(height: 8),
@@ -414,48 +457,124 @@ class _CreateDailyState extends State<CreateDaily> {
 
               const SizedBox(height: 22),
 
-              // Silent / Vibrate Mode
+              // Silent / Vibrate Segmented Selector
               const Text(
                 'Sound Mode',
                 style: TextStyle(
-                  fontSize: 14.5,
+                  fontSize: 13,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF1E293B),
+                  color: AppColors.kTextColor,
                 ),
               ),
               const SizedBox(height: 8),
-
-              // Silent Toggle
-              _buildModeToggle(
-                title: 'Silent Mode',
-                subtitle: 'Phone will automatically be Silent',
-                value: !isVibrateMode,
-                onChanged: (val) => setState(() => isVibrateMode = !val),
+              Row(
+                children: [
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () => setState(() => isVibrateMode = false),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                        decoration: BoxDecoration(
+                          color: !isVibrateMode ? AppColors.kPrimary : Colors.white,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: !isVibrateMode ? AppColors.kPrimary : AppColors.kBorder,
+                          ),
+                          boxShadow: [
+                            if (!isVibrateMode)
+                              BoxShadow(
+                                color: AppColors.kPrimary.withOpacity(0.25),
+                                blurRadius: 8,
+                                offset: const Offset(0, 3),
+                              ),
+                          ],
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.volume_off_rounded,
+                              size: 18,
+                              color: !isVibrateMode ? Colors.white : AppColors.kSubText,
+                            ),
+                            const SizedBox(width: 7),
+                            Text(
+                              'Silent Mode',
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.bold,
+                                color: !isVibrateMode ? Colors.white : AppColors.kTextColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () => setState(() => isVibrateMode = true),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                        decoration: BoxDecoration(
+                          color: isVibrateMode ? AppColors.kPrimary : Colors.white,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: isVibrateMode ? AppColors.kPrimary : AppColors.kBorder,
+                          ),
+                          boxShadow: [
+                            if (isVibrateMode)
+                              BoxShadow(
+                                color: AppColors.kPrimary.withOpacity(0.25),
+                                blurRadius: 8,
+                                offset: const Offset(0, 3),
+                              ),
+                          ],
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.vibration_rounded,
+                              size: 18,
+                              color: isVibrateMode ? Colors.white : AppColors.kSubText,
+                            ),
+                            const SizedBox(width: 7),
+                            Text(
+                              'Vibrate Mode',
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.bold,
+                                color: isVibrateMode ? Colors.white : AppColors.kTextColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 10),
 
-              // Vibrate Toggle
-              _buildModeToggle(
-                title: 'Vibrate Mode',
-                subtitle: 'Phone will automatically Vibrate',
-                value: isVibrateMode,
-                onChanged: (val) => setState(() => isVibrateMode = val),
-              ),
+              const SizedBox(height: 24),
 
-              const SizedBox(height: 32),
-
-              // Save Button
+              // Gradient Save Button
               GestureDetector(
                 onTap: _saveSchedule,
                 child: Container(
                   width: double.infinity,
-                  height: 52,
+                  height: 50,
                   decoration: BoxDecoration(
-                    color: AppColors.kPrimary,
-                    borderRadius: BorderRadius.circular(16),
+                    gradient: const LinearGradient(
+                      colors: [AppColors.kPrimary, AppColors.kPrimaryLight],
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                    ),
+                    borderRadius: BorderRadius.circular(14),
                     boxShadow: [
                       BoxShadow(
-                        color: AppColors.kPrimary.withOpacity(0.35),
+                        color: AppColors.kPrimary.withOpacity(0.32),
                         blurRadius: 10,
                         offset: const Offset(0, 4),
                       ),

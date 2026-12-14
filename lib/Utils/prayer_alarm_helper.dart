@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:android_alarm_manager_plus/android_alarm_manager_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:smart_silent/Utils/device_compatibility_helper.dart';
 import 'package:smart_silent/Utils/sound_control_helper.dart';
 
 // Top-level VM entry-point callbacks for AndroidAlarmManager
@@ -123,6 +124,7 @@ class PrayerAlarmHelper {
   static Future<void> handlePrayerStart(int alarmId, String prayerKey, Function callback) async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      await prefs.reload();
       final enabled = prefs.getBool('prayer_alarms_enabled') ?? true;
       if (!enabled) return;
 
@@ -158,6 +160,7 @@ class PrayerAlarmHelper {
   static Future<void> handlePrayerEnd(int alarmId, String prayerKey, Function callback) async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      await prefs.reload();
       final enabled = prefs.getBool('prayer_alarms_enabled') ?? true;
       if (!enabled) return;
 
@@ -226,6 +229,7 @@ class PrayerAlarmHelper {
         await AndroidAlarmManager.cancel(id);
       } catch (_) {}
     }
+    await DeviceCompatibilityHelper.cancelPrayerNotifications();
 
     final prayersConfig = [
       {'key': 'fajr', 'start': fajarStart, 'end': fajarEnd, 'startId': 1001, 'endId': 1002, 'startCb': fajrStartCallback, 'endCb': fajrEndCallback},
@@ -274,6 +278,15 @@ class PrayerAlarmHelper {
       await _safeOneShotAt(targetEnd, endAlarmId, endCb);
     }
 
+    // 3b. Schedule native 2-minute pre-prayer reminder notifications
+    await DeviceCompatibilityHelper.schedulePrayerNotifications([
+      {'id': 2101, 'name': 'Fajr', 'hour': fajarStart.hour, 'minute': fajarStart.minute},
+      {'id': 2102, 'name': 'Zohar', 'hour': zoharStart.hour, 'minute': zoharStart.minute},
+      {'id': 2103, 'name': 'Asr', 'hour': asarStart.hour, 'minute': asarStart.minute},
+      {'id': 2104, 'name': 'Maghrib', 'hour': magribStart.hour, 'minute': magribStart.minute},
+      {'id': 2105, 'name': 'Isha', 'hour': ishaStart.hour, 'minute': ishaStart.minute},
+    ]);
+
     // 4. Only apply immediate silent/vibrate when explicitly saving timings,
     // never on passive app launch/resume (so manual overrides stay respected).
     if (applyImmediateIfInside && isCurrentlyInsideAnyPrayer) {
@@ -308,6 +321,7 @@ class PrayerAlarmHelper {
         await AndroidAlarmManager.cancel(id);
       } catch (_) {}
     }
+    await DeviceCompatibilityHelper.cancelPrayerNotifications();
 
     for (final key in ['fajr', 'zohar', 'asar', 'magrib', 'isha']) {
       await SoundControlHelper.leaveSilentWindow(sourceId: 'prayer_$key');
@@ -317,6 +331,7 @@ class PrayerAlarmHelper {
   // Verify and re-ensure alarms on app launch/resume
   static Future<void> verifyAlarmsOnAppLaunch() async {
     final prefs = await SharedPreferences.getInstance();
+    await prefs.reload();
     final enabled = prefs.getBool('prayer_alarms_enabled');
 
     // If explicitly disabled by user in Settings, do not re-schedule

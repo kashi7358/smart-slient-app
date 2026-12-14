@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:smart_silent/models/nemaz_model.dart';
 import 'package:smart_silent/models/repeated_model.dart';
 import 'package:smart_silent/models/schedule_model.dart';
+import 'package:sound_mode/permission_handler.dart';
 import 'package:sound_mode/sound_mode.dart';
 import 'package:sound_mode/utils/ringer_mode_statuses.dart';
 
@@ -230,11 +231,10 @@ class SoundControlHelper {
   // ---------------------------------------------------------------------------
 
   static Future<void> _setNativeSoundMode({required bool vibrate}) async {
-    // Change ringer via sound_mode plugin, never the custom MethodChannel.
-    // Replace RINGER_MODE_SILENT with RINGER_MODE_VIBRATE so DND is not triggered.
+    // Use Vibrate mode instead of RINGER_MODE_SILENT so Android OS never turns on DND.
     try {
       await SoundMode.setSoundMode(RingerModeStatus.vibrate);
-      debugPrint('[SmartSilent] Ringer set to Vibrate via sound_mode');
+      debugPrint('[SmartSilent] Ringer set to Vibrate (no DND) via sound_mode');
     } catch (e) {
       debugPrint('[SmartSilent] Error setting vibrate via sound_mode: $e');
     }
@@ -322,6 +322,66 @@ class SoundControlHelper {
         return true;
       }
       return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Activates Quick Silent for [minutes], cancelling any prior Quick Silent restore
+  /// alarm first. Returns `false` if DND permission is not granted.
+  static Future<bool> activateQuickSilent({
+    required int minutes,
+    required Function restoreCallback,
+  }) async {
+    try {
+      final bool dndGranted = (await PermissionHandler.permissionsGranted) ?? false;
+      if (!dndGranted) {
+        return false;
+      }
+
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.reload();
+      final int? previousEndAlarmId = prefs.getInt(_keyQuickEndAlarmId);
+      if (previousEndAlarmId != null) {
+        try {
+          await AndroidAlarmManager.cancel(previousEndAlarmId);
+        } catch (_) {}
+      }
+
+      final start = DateTime.now();
+      final end = start.add(Duration(minutes: minutes));
+      final int epochSeconds = start.millisecondsSinceEpoch ~/ 1000;
+      final int alarmIdEnd = 41000 + (epochSeconds % 9000);
+
+      await enterSilentWindow(
+        sourceId: 'quick_silent',
+        endTime: end,
+        vibrate: false,
+        endAlarmId: alarmIdEnd,
+      );
+
+      try {
+        await AndroidAlarmManager.oneShotAt(
+          end,
+          alarmIdEnd,
+          restoreCallback,
+          exact: true,
+          wakeup: true,
+          allowWhileIdle: true,
+          rescheduleOnReboot: true,
+        );
+      } catch (_) {
+        await AndroidAlarmManager.oneShotAt(
+          end,
+          alarmIdEnd,
+          restoreCallback,
+          exact: false,
+          wakeup: true,
+          allowWhileIdle: true,
+          rescheduleOnReboot: true,
+        );
+      }
+      return true;
     } catch (_) {
       return false;
     }

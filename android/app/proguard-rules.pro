@@ -13,10 +13,11 @@
 -keep class dev.fluttercommunity.plus.androidalarmmanager.RebootBroadcastReceiver { *; }
 
 # Sound Mode
--keep class com.clwater.sound_mode.** { *; }
+-keep class com.tryingoutsomething.soundmode.** { *; }
 
-# Google Mobile Ads (AdMob)
+# Google Mobile Ads (AdMob) & UMP Consent
 -keep class com.google.android.gms.ads.** { *; }
+-keep class com.google.android.ump.** { *; }
 -keep public class com.google.android.gms.ads.initialization.OnInitializationCompleteListener { *; }
 
 # Hive & Type Adapters

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'package:android_alarm_manager_plus/android_alarm_manager_plus.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:fluttertoast/fluttertoast.dart';
@@ -71,6 +72,9 @@ class _TabBarDemoState extends State<TabBarDemo> with WidgetsBindingObserver {
   // AdMob Banner Ad configuration
   BannerAd? _bannerAd;
   bool _isAdLoaded = false;
+  int _adRetryCount = 0;
+  Timer? _adRetryTimer;
+  String? _adDebugError;
 
   bool _isLoadingMosques = false;
   int _mosqueFetchGeneration = 0;
@@ -136,12 +140,16 @@ class _TabBarDemoState extends State<TabBarDemo> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _prayerTimer?.cancel();
+    _adRetryTimer?.cancel();
     _prayerPageController.dispose();
     _bannerAd?.dispose();
     super.dispose();
   }
 
   void _initBannerAd() {
+    _adRetryTimer?.cancel();
+    _bannerAd?.dispose();
+    _bannerAd = null;
     final String adUnitId = AdHelper.bannerAdUnitId;
     _bannerAd = BannerAd(
       adUnitId: adUnitId,
@@ -152,17 +160,30 @@ class _TabBarDemoState extends State<TabBarDemo> with WidgetsBindingObserver {
           debugPrint('[SmartSilent] Home Tab BannerAd loaded successfully.');
           if (mounted) {
             setState(() {
+              _adRetryCount = 0;
+              _adDebugError = null;
               _isAdLoaded = true;
             });
           }
         },
         onAdFailedToLoad: (ad, error) {
-          debugPrint('[SmartSilent] Home Tab BannerAd failed to load: $error');
+          debugPrint('[SmartSilent] Home Tab BannerAd failed (code=${error.code}): ${error.message}');
           ad.dispose();
           _bannerAd = null;
           if (mounted) {
             setState(() {
               _isAdLoaded = false;
+              if (kDebugMode) {
+                _adDebugError = 'Ad Error ${error.code}: ${error.message}';
+              }
+            });
+          }
+          if (_adRetryCount < 3 && mounted) {
+            _adRetryCount++;
+            _adRetryTimer = Timer(const Duration(seconds: 4), () {
+              if (mounted && !_isAdLoaded) {
+                _initBannerAd();
+              }
             });
           }
         },
@@ -174,6 +195,10 @@ class _TabBarDemoState extends State<TabBarDemo> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      if (!_isAdLoaded && _bannerAd == null) {
+        _adRetryCount = 0;
+        _initBannerAd();
+      }
       SoundControlHelper.syncManualOverrideState();
       try {
         PrayerAlarmHelper.verifyAlarmsOnAppLaunch();
@@ -838,63 +863,32 @@ class _TabBarDemoState extends State<TabBarDemo> with WidgetsBindingObserver {
     }
   }
 
-  // Quick Silent execution: Immediately silences the phone and schedules restore
+  // Quick Silent execution: verifies DND, cancels any prior quick timer, silences & schedules restore
   Future<void> _activateQuickSilent(int minutes, String label) async {
-    final start = DateTime.now();
-    final end = start.add(Duration(minutes: minutes));
-    final int epochSeconds = start.millisecondsSinceEpoch ~/ 1000;
-    final int alarmIdStart = 40000 + (epochSeconds % 9000);
-    final int alarmIdEnd = alarmIdStart + 1000;
+    final bool activated = await SoundControlHelper.activateQuickSilent(
+      minutes: minutes,
+      restoreCallback: restoreNormalModeCallback,
+    );
 
-    try {
-      // 1. Immediately silence the phone now & track active quick window
-      await SoundControlHelper.enterSilentWindow(
-        sourceId: 'quick_silent',
-        endTime: end,
-        vibrate: false,
-        endAlarmId: alarmIdEnd,
-      );
-    } catch (_) {}
-
-    try {
-      // 2. Schedule restore back to Normal mode after duration
-      try {
-        await AndroidAlarmManager.oneShotAt(
-          end,
-          alarmIdEnd,
-          restoreNormalModeCallback,
-          exact: true,
-          wakeup: true,
-          allowWhileIdle: true,
-          rescheduleOnReboot: true,
-        );
-      } catch (_) {
-        await AndroidAlarmManager.oneShotAt(
-          end,
-          alarmIdEnd,
-          restoreNormalModeCallback,
-          exact: false,
-          wakeup: true,
-          allowWhileIdle: true,
-          rescheduleOnReboot: true,
-        );
-      }
-
+    if (!activated) {
       Fluttertoast.showToast(
-        msg: "Phone silenced for $label!",
+        msg: "Please grant Do Not Disturb access first",
         toastLength: Toast.LENGTH_SHORT,
         gravity: ToastGravity.BOTTOM,
         backgroundColor: AppColors.kPrimary,
         textColor: Colors.white,
       );
-    } catch (_) {
-      Fluttertoast.showToast(
-        msg: "Phone silenced for $label",
-        toastLength: Toast.LENGTH_SHORT,
-        backgroundColor: AppColors.kPrimary,
-        textColor: Colors.white,
-      );
+      await DeviceCompatibilityHelper.openDndSettings();
+      return;
     }
+
+    Fluttertoast.showToast(
+      msg: "Phone silenced for $label!",
+      toastLength: Toast.LENGTH_SHORT,
+      gravity: ToastGravity.BOTTOM,
+      backgroundColor: AppColors.kPrimary,
+      textColor: Colors.white,
+    );
   }
 
   // Open creation bottom sheet from Floating Action Button (+)
@@ -1218,7 +1212,7 @@ class _TabBarDemoState extends State<TabBarDemo> with WidgetsBindingObserver {
                 children: [
                   // App Bar with elevated Menu Drawer button, Title with Hijri Date, and modern Settings button
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+                    padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -1334,11 +1328,11 @@ class _TabBarDemoState extends State<TabBarDemo> with WidgetsBindingObserver {
                         physics: const AlwaysScrollableScrollPhysics(
                           parent: BouncingScrollPhysics(),
                         ),
-                        padding: const EdgeInsets.only(bottom: 28), // Clean breathing room above bottomNavigationBar & FAB
+                        padding: const EdgeInsets.only(bottom: 10), // Clean breathing room above bottomNavigationBar & FAB
                         child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 6),
 
                           // 1. Prayer Timings Banner Card (matching Image 1)
                           Padding(
@@ -1346,7 +1340,7 @@ class _TabBarDemoState extends State<TabBarDemo> with WidgetsBindingObserver {
                             child: _buildPrayerCard(),
                           ),
 
-                          const SizedBox(height: 20),
+                          const SizedBox(height: 16),
 
                           // 2. "Create Schedules" Header (sub-tabs removed as requested)
                           const Padding(
@@ -1354,20 +1348,20 @@ class _TabBarDemoState extends State<TabBarDemo> with WidgetsBindingObserver {
                             child: Text(
                               'Create Schedules',
                               style: TextStyle(
-                                fontSize: 17,
+                                fontSize: 16.5,
                                 fontWeight: FontWeight.bold,
                                 color: Color(0xFF1E293B),
                               ),
                             ),
                           ),
 
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 10),
 
                           // 3. Non-scrolling Row of 3 Schedule Cards (1.png, 2.jpg, 3.png)
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 20),
                             child: SizedBox(
-                              height: 136,
+                              height: 128,
                               child: Row(
                                 children: [
                                   Expanded(
@@ -1420,7 +1414,7 @@ class _TabBarDemoState extends State<TabBarDemo> with WidgetsBindingObserver {
                             ),
                           ),
 
-                          const SizedBox(height: 20),
+                          const SizedBox(height: 16),
 
                           // 4. "Near By Masjids" Section (Clean header, no location pill, 500 badge, or refresh icon)
                           const Padding(
@@ -1428,14 +1422,14 @@ class _TabBarDemoState extends State<TabBarDemo> with WidgetsBindingObserver {
                             child: Text(
                               'Nearby Masjids',
                               style: TextStyle(
-                                fontSize: 17,
+                                fontSize: 16.5,
                                 fontWeight: FontWeight.bold,
                                 color: Color(0xFF1E293B),
                               ),
                             ),
                           ),
 
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 10),
 
                           // Compact Horizontal Mosque Cards Row
                           if (_isLoadingMosques && _mosques.isEmpty)
@@ -1547,11 +1541,11 @@ class _TabBarDemoState extends State<TabBarDemo> with WidgetsBindingObserver {
                             )
                           else
                             SizedBox(
-                              height: 192,
+                              height: 174,
                               child: ListView.builder(
                                 scrollDirection: Axis.horizontal,
                                 physics: const BouncingScrollPhysics(),
-                                padding: const EdgeInsets.symmetric(horizontal: 16),
+                                padding: const EdgeInsets.symmetric(horizontal: 20),
                                 itemCount: _mosques.length,
                                 itemBuilder: (context, index) {
                                   return _buildMosqueCard(
@@ -1562,7 +1556,7 @@ class _TabBarDemoState extends State<TabBarDemo> with WidgetsBindingObserver {
                               ),
                             ),
 
-                          const SizedBox(height: 20),
+                          const SizedBox(height: 12),
                         ],
                       ),
                     ),
@@ -1596,7 +1590,7 @@ class _TabBarDemoState extends State<TabBarDemo> with WidgetsBindingObserver {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 350),
       curve: Curves.easeInOut,
-      height: 146,
+      height: 148,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(22),
         gradient: LinearGradient(
@@ -1642,7 +1636,7 @@ class _TabBarDemoState extends State<TabBarDemo> with WidgetsBindingObserver {
                       _refreshPrayerTimesAndSlider();
                     },
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1683,7 +1677,7 @@ class _TabBarDemoState extends State<TabBarDemo> with WidgetsBindingObserver {
                               Text(
                                 prayer['time']?.split(' ')[0] ?? '01:15',
                                 style: const TextStyle(
-                                  fontSize: 32,
+                                  fontSize: 31,
                                   fontWeight: FontWeight.bold,
                                   color: Colors.white,
                                   letterSpacing: -1,
@@ -1852,17 +1846,19 @@ class _TabBarDemoState extends State<TabBarDemo> with WidgetsBindingObserver {
   }
 
   Widget _buildMosqueLoadingRow() {
+    final double screenWidth = MediaQuery.sizeOf(context).width;
+    final double cardWidth = ((screenWidth - 40 - 10) / 2).clamp(145.0, 200.0);
     return SizedBox(
-      height: 192,
+      height: 174,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
         physics: const NeverScrollableScrollPhysics(),
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 20),
         itemCount: 3,
         itemBuilder: (context, index) {
           return Container(
-            width: 210,
-            margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+            width: cardWidth,
+            margin: const EdgeInsets.only(right: 10, top: 3, bottom: 3),
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(18),
@@ -1879,7 +1875,7 @@ class _TabBarDemoState extends State<TabBarDemo> with WidgetsBindingObserver {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
-                  height: 94,
+                  height: 84,
                   decoration: const BoxDecoration(
                     color: Color(0xFFF1F5F9),
                     borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
@@ -1930,17 +1926,19 @@ class _TabBarDemoState extends State<TabBarDemo> with WidgetsBindingObserver {
     );
   }
 
-  // Polished Near By Mosque Card using bundled local mosque photos
+  // Polished Near By Mosque Card using bundled local mosque photos (2 cards fit cleanly on Home)
   Widget _buildMosqueCard({
     required MosqueItem mosque,
     required VoidCallback onTap,
   }) {
     final String walkTime = NearbyMasjidService.formatWalkTime(mosque.distanceMeters);
+    final double screenWidth = MediaQuery.sizeOf(context).width;
+    final double cardWidth = ((screenWidth - 40 - 10) / 2).clamp(145.0, 200.0);
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        width: 210,
-        margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+        width: cardWidth,
+        margin: const EdgeInsets.only(right: 10, top: 3, bottom: 3),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(18),
@@ -1962,7 +1960,7 @@ class _TabBarDemoState extends State<TabBarDemo> with WidgetsBindingObserver {
                 ClipRRect(
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(17)),
                   child: SizedBox(
-                    height: 94,
+                    height: 84,
                     width: double.infinity,
                     child: Stack(
                       fit: StackFit.expand,
@@ -2030,7 +2028,7 @@ class _TabBarDemoState extends State<TabBarDemo> with WidgetsBindingObserver {
             ),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(10, 7, 10, 8),
+                padding: const EdgeInsets.fromLTRB(10, 6, 10, 7),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -2073,23 +2071,30 @@ class _TabBarDemoState extends State<TabBarDemo> with WidgetsBindingObserver {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.directions_walk_rounded, size: 12, color: Color(0xFF64748B)),
-                            const SizedBox(width: 2),
-                            Text(
-                              walkTime,
-                              style: const TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w500,
-                                color: Color(0xFF64748B),
+                        Flexible(
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.directions_walk_rounded, size: 12, color: Color(0xFF64748B)),
+                              const SizedBox(width: 2),
+                              Flexible(
+                                child: Text(
+                                  walkTime,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w500,
+                                    color: Color(0xFF64748B),
+                                  ),
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
+                        const SizedBox(width: 4),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                           decoration: BoxDecoration(
                             color: AppColors.kSecondary,
                             borderRadius: BorderRadius.circular(8),
@@ -2100,13 +2105,13 @@ class _TabBarDemoState extends State<TabBarDemo> with WidgetsBindingObserver {
                               Text(
                                 'Navigate',
                                 style: TextStyle(
-                                  fontSize: 10.5,
+                                  fontSize: 10,
                                   fontWeight: FontWeight.bold,
-                                  color: Color(0xFF0E7490),
+                                  color: AppColors.kPrimary,
                                 ),
                               ),
                               SizedBox(width: 3),
-                              Icon(Icons.directions_rounded, size: 12, color: Color(0xFF0E7490)),
+                              Icon(Icons.directions_rounded, size: 11.5, color: AppColors.kPrimary),
                             ],
                           ),
                         ),
@@ -2122,38 +2127,41 @@ class _TabBarDemoState extends State<TabBarDemo> with WidgetsBindingObserver {
     );
   }
 
-  // Raised Floating Action Button (+) positioned cleanly above bottomNavigationBar
+  // Raised Floating Action Button (+) positioned slightly lower, close to Quick Silent bar
   Widget _buildHomeFab() {
-    return Material(
-      color: Colors.transparent,
-      shape: const CircleBorder(),
-      child: InkWell(
-        onTap: _openCreateBottomSheet,
-        customBorder: const CircleBorder(),
-        child: Container(
-          width: 52,
-          height: 52,
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [AppColors.kPrimary, AppColors.kPrimaryLight],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            shape: BoxShape.circle,
-            border: Border.all(color: Colors.white, width: 2.5),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.kPrimary.withOpacity(0.38),
-                blurRadius: 12,
-                offset: const Offset(0, 5),
+    return Transform.translate(
+      offset: const Offset(0, 10),
+      child: Material(
+        color: Colors.transparent,
+        shape: const CircleBorder(),
+        child: InkWell(
+          onTap: _openCreateBottomSheet,
+          customBorder: const CircleBorder(),
+          child: Container(
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [AppColors.kPrimary, AppColors.kPrimaryLight],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
               ),
-            ],
-          ),
-          child: const Center(
-            child: Icon(
-              Icons.add,
-              color: Colors.white,
-              size: 28,
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white, width: 2.5),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.kPrimary.withOpacity(0.38),
+                  blurRadius: 12,
+                  offset: const Offset(0, 5),
+                ),
+              ],
+            ),
+            child: const Center(
+              child: Icon(
+                Icons.add,
+                color: Colors.white,
+                size: 28,
+              ),
             ),
           ),
         ),
@@ -2214,6 +2222,18 @@ class _TabBarDemoState extends State<TabBarDemo> with WidgetsBindingObserver {
                   height: _bannerAd!.size.height.toDouble(),
                   child: AdWidget(ad: _bannerAd!),
                 ),
+              ] else if (kDebugMode && _adDebugError != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  _adDebugError!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    color: Colors.redAccent,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
               ],
             ],
           ),
@@ -2269,284 +2289,329 @@ class _TabBarDemoState extends State<TabBarDemo> with WidgetsBindingObserver {
   // Human-Crafted Executive App Drawer
   Widget _buildDrawer(BuildContext context) {
     return Drawer(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.kbg,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.horizontal(right: Radius.circular(28)),
+        borderRadius: BorderRadius.horizontal(right: Radius.circular(24)),
       ),
       child: Column(
         children: [
-          // Executive Drawer Header with Islamic Identity & Live Hijri Date
+          // Executive Drawer Header with Royal Purple Gradient & Live Hijri Date
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(20, 48, 20, 22),
             decoration: const BoxDecoration(
               gradient: LinearGradient(
-                colors: [AppColors.kPrimary, AppColors.kPrimaryLight],
+                colors: [AppColors.kPrimaryDark, AppColors.kPrimary, AppColors.kPrimaryLight],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
-              borderRadius: BorderRadius.only(topRight: Radius.circular(28)),
+              borderRadius: BorderRadius.only(topRight: Radius.circular(24)),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Elevated Circular App Icon
-                    Container(
-                      width: 58,
-                      height: 58,
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.12),
-                            blurRadius: 10,
-                            offset: const Offset(0, 3),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        // Rounded-Square App Icon
+                        Container(
+                          width: 50,
+                          height: 50,
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(14),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.16),
+                                blurRadius: 10,
+                                offset: const Offset(0, 3),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
-                      child: ClipOval(
-                        child: Image.asset('assets/launcher_icon.png', fit: BoxFit.cover),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: Image.asset('assets/launcher_icon.png', fit: BoxFit.cover),
+                          ),
+                        ),
+
+                        // Version Badge
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.18),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: Colors.white.withOpacity(0.25)),
+                          ),
+                          child: const Text(
+                            'v1.0.8',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.3,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    const Text(
+                      'Smart Silent',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 19,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: -0.3,
                       ),
                     ),
-
-                    // Version Tag
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.2),
-                        borderRadius: BorderRadius.circular(12),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Automated Silence & Prayer Assistant',
+                      style: TextStyle(
+                        color: Colors.white.withOpacity(0.84),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w400,
                       ),
-                      child: const Text(
-                        'v1.0.7',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.bold,
-                        ),
+                    ),
+                    const SizedBox(height: 12),
+
+                    // Live Hijri Date Pill
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.14),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: Colors.white.withOpacity(0.18)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.calendar_month_rounded, color: Colors.white, size: 12),
+                          const SizedBox(width: 6),
+                          Text(
+                            HijriDate.formatCurrentDate(),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 14),
-                const Text(
-                  'Smart Silent',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 21,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: -0.3,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'Automated Silence & Prayer Assistant',
-                  style: TextStyle(
-                    color: Colors.white.withOpacity(0.88),
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w400,
-                  ),
-                ),
-                const SizedBox(height: 10),
-
-                // Live Hijri Date Pill in Header
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withOpacity(0.15),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.calendar_month_rounded, color: Colors.white, size: 12),
-                      const SizedBox(width: 5),
-                      Text(
-                        HijriDate.formatCurrentDate(),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
 
-          // Scrollable Drawer Menu Items
+          // Scrollable Grouped Drawer Menu
           Expanded(
             child: ListView(
               physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.symmetric(vertical: 12),
+              padding: const EdgeInsets.fromLTRB(14, 14, 14, 16),
               children: [
                 const Padding(
-                  padding: EdgeInsets.fromLTRB(20, 6, 20, 6),
+                  padding: EdgeInsets.fromLTRB(4, 2, 4, 8),
                   child: Text(
                     'MAIN NAVIGATION',
                     style: TextStyle(
                       fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF94A3B8),
-                      letterSpacing: 0.8,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.kSubText,
+                      letterSpacing: 0.9,
                     ),
                   ),
                 ),
 
-                // Prayer Timings
-                _buildDrawerItem(
-                  icon: Icons.mosque_rounded,
-                  iconColor: AppColors.kPrimary,
-                  iconBgColor: AppColors.kSecondary,
-                  title: 'Prayer Timings',
-                  subtitle: 'Set auto-silent times for prayers',
-                  onTap: () async {
-                    Navigator.pop(context);
-                    await Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (context) => const CreateNemaz()),
-                    );
-                    _refreshPrayerTimesAndSlider();
-                  },
-                ),
-
-                // Meeting Schedules
-                _buildDrawerItem(
-                  icon: Icons.business_center_rounded,
-                  iconColor: AppColors.kPrimaryLight,
-                  iconBgColor: AppColors.kSecondary,
-                  title: 'Meeting Schedules',
-                  subtitle: 'Daily & repeated silent tasks',
-                  onTap: () {
-                    Navigator.pop(context);
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (context) => const Repeated()),
-                    );
-                  },
-                ),
-
-                // Settings
-                _buildDrawerItem(
-                  icon: Icons.settings_rounded,
-                  iconColor: AppColors.kPrimary,
-                  iconBgColor: AppColors.kSecondary,
-                  title: 'Settings',
-                  subtitle: 'DND permissions & app data',
-                  onTap: () {
-                    Navigator.pop(context);
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (context) => const Settings()),
-                    );
-                  },
-                ),
+                _buildDrawerGroup([
+                  _buildDrawerItem(
+                    icon: Icons.mosque_rounded,
+                    iconColor: AppColors.kPrimary,
+                    iconBgColor: AppColors.kSecondary,
+                    title: 'Prayer Timings',
+                    subtitle: 'Set auto-silent times for prayers',
+                    onTap: () async {
+                      Navigator.pop(context);
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (context) => const CreateNemaz()),
+                      );
+                      _refreshPrayerTimesAndSlider();
+                    },
+                  ),
+                  _buildDrawerItem(
+                    icon: Icons.business_center_rounded,
+                    iconColor: AppColors.kPrimaryLight,
+                    iconBgColor: AppColors.kSecondary,
+                    title: 'Meeting Schedules',
+                    subtitle: 'Daily & repeated silent tasks',
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (context) => const Repeated()),
+                      );
+                    },
+                  ),
+                  _buildDrawerItem(
+                    icon: Icons.settings_rounded,
+                    iconColor: AppColors.kPrimary,
+                    iconBgColor: AppColors.kSecondary,
+                    title: 'Settings',
+                    subtitle: 'DND permissions & app data',
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (context) => const Settings()),
+                      );
+                    },
+                  ),
+                ]),
 
                 const Padding(
-                  padding: EdgeInsets.fromLTRB(20, 14, 20, 6),
+                  padding: EdgeInsets.fromLTRB(4, 16, 4, 8),
                   child: Text(
                     'SUPPORT & COMMUNITY',
                     style: TextStyle(
                       fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF94A3B8),
-                      letterSpacing: 0.8,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.kSubText,
+                      letterSpacing: 0.9,
                     ),
                   ),
                 ),
 
-                // Help & FAQ
-                _buildDrawerItem(
-                  icon: Icons.help_outline_rounded,
-                  iconColor: const Color(0xFF8B5CF6),
-                  iconBgColor: const Color(0xFFEDE9FE),
-                  title: 'Help & FAQ',
-                  subtitle: 'Usage guides & troubleshooting',
-                  onTap: () {
-                    Navigator.pop(context);
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (context) => Help()),
-                    );
-                  },
-                ),
-
-                // Share App
-                _buildDrawerItem(
-                  icon: Icons.share_rounded,
-                  iconColor: const Color(0xFF10B981),
-                  iconBgColor: const Color(0xFFD1FAE5),
-                  title: 'Share with Friends',
-                  subtitle: 'Recommend Smart Silent',
-                  onTap: () {
-                    Share.share(
-                      'Smart Silent - Automatically silent your phone during prayers and meetings! Download now: https://play.google.com/store/apps/details?id=com.kawiish.smartsilentt',
-                    );
-                  },
-                ),
-
-                // Rate Us
-                _buildDrawerItem(
-                  icon: Icons.star_rounded,
-                  iconColor: const Color(0xFFF59E0B),
-                  iconBgColor: const Color(0xFFFEF3C7),
-                  title: 'Rate Us 5 Stars',
-                  subtitle: 'Support development on Play Store',
-                  trailing: const Icon(Icons.open_in_new_rounded, size: 15, color: Color(0xFFCBD5E1)),
-                  onTap: () {
-                    StoreRedirect.redirect(androidAppId: "com.kawiish.smartsilentt");
-                  },
-                ),
-
-                // Privacy Policy
-                _buildDrawerItem(
-                  icon: Icons.privacy_tip_outlined,
-                  iconColor: const Color(0xFF059669),
-                  iconBgColor: const Color(0xFFD1FAE5),
-                  title: 'Privacy Policy',
-                  subtitle: 'Your privacy is respected offline',
-                  trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Color(0xFFCBD5E1)),
-                  onTap: () {
-                    Navigator.pop(context);
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (context) => const PrivacyPolicyScreen()),
-                    );
-                  },
-                ),
+                _buildDrawerGroup([
+                  _buildDrawerItem(
+                    icon: Icons.help_outline_rounded,
+                    iconColor: const Color(0xFF7C3AED),
+                    iconBgColor: const Color(0xFFEDE9FE),
+                    title: 'Help & FAQ',
+                    subtitle: 'Usage guides & troubleshooting',
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (context) => Help()),
+                      );
+                    },
+                  ),
+                  _buildDrawerItem(
+                    icon: Icons.share_rounded,
+                    iconColor: const Color(0xFF0D9488),
+                    iconBgColor: const Color(0xFFCCFBF1),
+                    title: 'Share with Friends',
+                    subtitle: 'Recommend Smart Silent',
+                    onTap: () {
+                      Share.share(
+                        'Smart Silent - Automatically silent your phone during prayers and meetings! Download now: https://play.google.com/store/apps/details?id=com.kawiish.smartsilentt',
+                      );
+                    },
+                  ),
+                  _buildDrawerItem(
+                    icon: Icons.star_rounded,
+                    iconColor: const Color(0xFFD97706),
+                    iconBgColor: const Color(0xFFFEF3C7),
+                    title: 'Rate Us 5 Stars',
+                    subtitle: 'Support development on Play Store',
+                    trailing: Icon(
+                      Icons.open_in_new_rounded,
+                      size: 15,
+                      color: AppColors.kSubText.withOpacity(0.55),
+                    ),
+                    onTap: () {
+                      StoreRedirect.redirect(androidAppId: "com.kawiish.smartsilentt");
+                    },
+                  ),
+                  _buildDrawerItem(
+                    icon: Icons.privacy_tip_outlined,
+                    iconColor: const Color(0xFF059669),
+                    iconBgColor: const Color(0xFFD1FAE5),
+                    title: 'Privacy Policy',
+                    subtitle: 'Your privacy is respected offline',
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (context) => const PrivacyPolicyScreen()),
+                      );
+                    },
+                  ),
+                ]),
               ],
             ),
           ),
 
-          // Drawer Footer
+          // Drawer Footer (SafeArea prevents overlap with mobile navigation buttons)
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-            decoration: const BoxDecoration(
-              border: Border(top: BorderSide(color: Color(0xFFF1F5F9))),
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.75),
+              border: const Border(top: BorderSide(color: AppColors.kBorder)),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: const [
-                Icon(Icons.favorite_rounded, color: Color(0xFFEF4444), size: 14),
-                SizedBox(width: 6),
-                Text(
-                  'Crafted for Peaceful Worship',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: Color(0xFF94A3B8),
-                  ),
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: const [
+                    Icon(Icons.favorite_rounded, color: Color(0xFFEF4444), size: 13),
+                    SizedBox(width: 6),
+                    Text(
+                      'Crafted for Peaceful Worship',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.kSubText,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildDrawerGroup(List<Widget> items) {
+    final List<Widget> children = [];
+    for (int i = 0; i < items.length; i++) {
+      children.add(items[i]);
+      if (i < items.length - 1) {
+        children.add(
+          const Divider(
+            height: 1,
+            thickness: 1,
+            indent: 62,
+            color: AppColors.kBorder,
+          ),
+        );
+      }
+    }
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.kBorder),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.025),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: Column(children: children),
       ),
     );
   }
@@ -2560,65 +2625,63 @@ class _TabBarDemoState extends State<TabBarDemo> with WidgetsBindingObserver {
     Widget? trailing,
     required VoidCallback onTap,
   }) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFF1F5F9)),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-            child: Row(
-              children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: iconBgColor,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Center(
-                    child: Icon(icon, color: iconColor, size: 20),
-                  ),
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: iconBgColor,
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
+                child: Center(
+                  child: Icon(icon, color: iconColor, size: 18),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.kTextColor,
+                      ),
+                    ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 1),
                       Text(
-                        title,
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF1E293B),
+                          fontSize: 11.5,
+                          color: AppColors.kSubText,
                         ),
                       ),
-                      if (subtitle != null) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          subtitle,
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            color: Color(0xFF64748B),
-                          ),
-                        ),
-                      ],
                     ],
-                  ),
+                  ],
                 ),
-                if (trailing != null)
-                  trailing
-                else
-                  const Icon(Icons.arrow_forward_ios_rounded, size: 13, color: Color(0xFFCBD5E1)),
-              ],
-            ),
+              ),
+              const SizedBox(width: 8),
+              trailing ??
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: AppColors.kSubText.withOpacity(0.45),
+                  ),
+            ],
           ),
         ),
       ),

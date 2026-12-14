@@ -9,6 +9,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:smart_silent/Boxes/boxes.dart';
 import 'package:smart_silent/Provider/count_provider.dart';
+import 'package:smart_silent/Utils/device_compatibility_helper.dart';
 import 'package:smart_silent/Utils/meeting_alarm_helper.dart';
 import 'package:smart_silent/Utils/sound_control_helper.dart';
 import 'package:smart_silent/View/create_daily.dart';
@@ -466,9 +467,9 @@ class _RepeatedState extends State<Repeated> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        // Raised FAB (+) positioned cleanly above Quick Daily Silent sheet
+        // Raised FAB (+) positioned closer to Quick Daily Silent sheet
         Padding(
-          padding: const EdgeInsets.only(right: 22, bottom: 14),
+          padding: const EdgeInsets.only(right: 22, bottom: 5),
           child: Material(
             color: Colors.transparent,
             shape: const CircleBorder(),
@@ -614,43 +615,20 @@ class _RepeatedState extends State<Repeated> {
   }
 
   void _activateQuickDailySilent(int minutes, String label, CountProvider provider) async {
-    final startTime = DateTime.now();
-    final endTime = startTime.add(Duration(minutes: minutes));
-    final int epochSeconds = startTime.millisecondsSinceEpoch ~/ 1000;
-    final int alarmIdStart = 40000 + (epochSeconds % 9000);
-    final int alarmIdEnd = alarmIdStart + 1000;
+    final bool activated = await SoundControlHelper.activateQuickSilent(
+      minutes: minutes,
+      restoreCallback: restoreNormalModeCallback,
+    );
 
-    try {
-      await SoundControlHelper.enterSilentWindow(
-        sourceId: 'quick_silent',
-        endTime: endTime,
-        vibrate: false,
-        endAlarmId: alarmIdEnd,
+    if (!activated) {
+      Fluttertoast.showToast(
+        msg: 'Please grant Do Not Disturb access first',
+        toastLength: Toast.LENGTH_SHORT,
+        backgroundColor: AppColors.kPrimary,
+        textColor: Colors.white,
       );
-    } catch (_) {}
-
-    try {
-      await AndroidAlarmManager.oneShotAt(
-        endTime,
-        alarmIdEnd,
-        restoreNormalModeCallback,
-        exact: true,
-        wakeup: true,
-        allowWhileIdle: true,
-        rescheduleOnReboot: true,
-      );
-    } catch (_) {
-      try {
-        await AndroidAlarmManager.oneShotAt(
-          endTime,
-          alarmIdEnd,
-          restoreNormalModeCallback,
-          exact: false,
-          wakeup: true,
-          allowWhileIdle: true,
-          rescheduleOnReboot: true,
-        );
-      } catch (_) {}
+      await DeviceCompatibilityHelper.openDndSettings();
+      return;
     }
 
     Fluttertoast.showToast(

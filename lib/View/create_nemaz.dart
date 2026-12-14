@@ -123,22 +123,10 @@ class _CreateNemazState extends State<CreateNemaz> {
 
   // Time picker dialog helper
   Future<TimeOfDay?> _pickTime(TimeOfDay initialTime) async {
-    return await showTimePicker(
+    return await showProTimePicker(
       context: context,
       initialTime: initialTime,
-      builder: (context, child) {
-        return Theme(
-          data: ThemeData.light().copyWith(
-            colorScheme: const ColorScheme.light(
-              primary: AppColors.kPrimary,
-              onPrimary: Colors.white,
-              surface: Colors.white,
-              onSurface: Color(0xFF1E293B),
-            ),
-          ),
-          child: child!,
-        );
-      },
+      title: 'Select Prayer Time',
     );
   }
 
@@ -257,7 +245,7 @@ class _CreateNemazState extends State<CreateNemaz> {
     }
   }
 
-  // Interactive Bottom Sheet to edit Start & End times for a prayer
+  // Sleek, Modern Bottom Sheet to edit Start & End times for a prayer
   void _openPrayerTimeEditor({
     required String title,
     required TimeOfDay currentStart,
@@ -267,6 +255,17 @@ class _CreateNemazState extends State<CreateNemaz> {
     TimeOfDay tempStart = currentStart;
     TimeOfDay tempEnd = currentEnd;
 
+    TimeOfDay addMinutesToTod(TimeOfDay tod, int mins) {
+      final total = (tod.hour * 60 + tod.minute + mins).clamp(0, 23 * 60 + 59);
+      return TimeOfDay(hour: total ~/ 60, minute: total % 60);
+    }
+
+    int calcDurationMins() {
+      final startM = tempStart.hour * 60 + tempStart.minute;
+      final endM = tempEnd.hour * 60 + tempEnd.minute;
+      return endM - startM;
+    }
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -274,205 +273,235 @@ class _CreateNemazState extends State<CreateNemaz> {
       builder: (ctx) {
         return StatefulBuilder(
           builder: (context, setModalState) {
+            final int durationMins = calcDurationMins();
+            final bool isValid = durationMins > 0;
+
             return Container(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 18),
               decoration: const BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.only(
-                  topLeft: Radius.circular(28),
-                  topRight: Radius.circular(28),
-                ),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
                 boxShadow: [
                   BoxShadow(
                     color: Color(0x22000000),
-                    blurRadius: 20,
-                    offset: Offset(0, -5),
+                    blurRadius: 24,
+                    offset: Offset(0, -6),
                   ),
                 ],
               ),
               child: SafeArea(
+                top: false,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // Drag Handle
-                    Container(
-                      width: 44,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFCBD5E1),
-                        borderRadius: BorderRadius.circular(2),
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFCBD5E1),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 16),
 
-                    // Header
+                    // Header with Prayer Icon, Title & Live Duration Badge
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          '$title Prayer Times',
-                          style: const TextStyle(
-                            fontSize: 18.5,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF1E293B),
+                        Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            color: AppColors.kSecondary,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Center(
+                            child: Icon(Icons.mosque_rounded, color: AppColors.kPrimary, size: 22),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '$title Prayer',
+                                style: const TextStyle(
+                                  fontSize: 17.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.kTextColor,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                isValid
+                                    ? 'Silent window: $durationMins min'
+                                    : 'End time must be after start time',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: isValid ? AppColors.kPrimary : AppColors.kDanger,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                         IconButton(
-                          icon: const Icon(Icons.close_rounded, color: Color(0xFF64748B)),
+                          icon: const Icon(Icons.close_rounded, color: Color(0xFF94A3B8), size: 22),
                           onPressed: () => Navigator.pop(ctx),
                         ),
                       ],
                     ),
+
+                    const SizedBox(height: 18),
+
+                    // Side-by-Side Start & End Time Cards
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildSheetTimeTile(
+                            label: 'START TIME',
+                            timeText: _formatTime(tempStart),
+                            icon: Icons.play_circle_outline_rounded,
+                            accentColor: AppColors.kPrimary,
+                            onTap: () async {
+                              final res = await _pickTime(tempStart);
+                              if (res != null) {
+                                setModalState(() {
+                                  final prevDur = durationMins > 0 ? durationMins : 20;
+                                  tempStart = res;
+                                  tempEnd = addMinutesToTod(res, prevDur);
+                                });
+                              }
+                            },
+                          ),
+                        ),
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 8),
+                          child: Icon(Icons.arrow_forward_rounded, color: Color(0xFF94A3B8), size: 20),
+                        ),
+                        Expanded(
+                          child: _buildSheetTimeTile(
+                            label: 'END TIME',
+                            timeText: _formatTime(tempEnd),
+                            icon: Icons.stop_circle_outlined,
+                            accentColor: AppColors.kPrimaryLight,
+                            onTap: () async {
+                              final res = await _pickTime(tempEnd);
+                              if (res != null) {
+                                setModalState(() => tempEnd = res);
+                              }
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+
                     const SizedBox(height: 16),
 
-                    // Start Time Box
-                    InkWell(
-                      onTap: () async {
-                        final res = await _pickTime(tempStart);
-                        if (res != null) {
-                          setModalState(() => tempStart = res);
-                        }
-                      },
-                      borderRadius: BorderRadius.circular(16),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFC),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: const Color(0xFFE2E8F0)),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Row(
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.all(8),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.kPrimary.withOpacity(0.12),
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: const Icon(Icons.access_time_rounded,
-                                      color: AppColors.kPrimary, size: 20),
-                                ),
-                                const SizedBox(width: 14),
-                                const Text(
-                                  'Start Time',
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w600,
-                                    color: Color(0xFF1E293B),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            Text(
-                              _formatTime(tempStart),
-                              style: const TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.kPrimary,
-                              ),
-                            ),
-                          ],
-                        ),
+                    // Quick Duration Presets
+                    const Text(
+                      'Quick Duration',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.kSubText,
                       ),
                     ),
-
-                    const SizedBox(height: 12),
-
-                    // End Time Box
-                    InkWell(
-                      onTap: () async {
-                        final res = await _pickTime(tempEnd);
-                        if (res != null) {
-                          setModalState(() => tempEnd = res);
-                        }
-                      },
-                      borderRadius: BorderRadius.circular(16),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFC),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: const Color(0xFFE2E8F0)),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Row(
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.all(8),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF0D9488).withOpacity(0.14),
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: const Icon(Icons.update_rounded,
-                                      color: Color(0xFF0D9488), size: 20),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [15, 20, 30, 45].map((mins) {
+                        final bool isSelected = durationMins == mins;
+                        return Expanded(
+                          child: GestureDetector(
+                            onTap: () {
+                              setModalState(() {
+                                tempEnd = addMinutesToTod(tempStart, mins);
+                              });
+                            },
+                            child: Container(
+                              margin: EdgeInsets.only(right: mins == 45 ? 0 : 8),
+                              height: 36,
+                              decoration: BoxDecoration(
+                                color: isSelected ? AppColors.kPrimary : AppColors.kbg,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: isSelected ? AppColors.kPrimary : AppColors.kBorder,
                                 ),
-                                const SizedBox(width: 14),
-                                const Text(
-                                  'End Time',
+                              ),
+                              child: Center(
+                                child: Text(
+                                  '${mins}m',
                                   style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w600,
-                                    color: Color(0xFF1E293B),
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: isSelected ? Colors.white : AppColors.kTextColor,
                                   ),
                                 ),
-                              ],
-                            ),
-                            Text(
-                              _formatTime(tempEnd),
-                              style: const TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFF0D9488),
                               ),
                             ),
-                          ],
-                        ),
-                      ),
+                          ),
+                        );
+                      }).toList(),
                     ),
 
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 20),
 
-                    // Update Button
-                    SizedBox(
+                    // Gradient Update Button
+                    Container(
                       width: double.infinity,
                       height: 50,
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.kPrimary,
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [AppColors.kPrimary, AppColors.kPrimaryLight],
+                          begin: Alignment.centerLeft,
+                          end: Alignment.centerRight,
                         ),
-                        onPressed: () {
-                          final startMinutes = tempStart.hour * 60 + tempStart.minute;
-                          final endMinutes = tempEnd.hour * 60 + tempEnd.minute;
-                          if (endMinutes <= startMinutes) {
-                            Fluttertoast.showToast(
-                              msg: "End time must be after start time",
-                              backgroundColor: Colors.redAccent,
-                              textColor: Colors.white,
-                            );
-                            return;
-                          }
-                          onSave(tempStart, tempEnd);
-                          Navigator.pop(ctx);
-                          _saveTimingsAndScheduleAlarms(showToastMessage: true);
-                        },
-                        child: const Text(
-                          'Update Prayer Times',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.bold,
+                        borderRadius: BorderRadius.circular(16),
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppColors.kPrimary.withOpacity(0.32),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(16),
+                          onTap: () {
+                            if (!isValid) {
+                              Fluttertoast.showToast(
+                                msg: "End time must be after start time",
+                                backgroundColor: Colors.redAccent,
+                                textColor: Colors.white,
+                              );
+                              return;
+                            }
+                            onSave(tempStart, tempEnd);
+                            Navigator.pop(ctx);
+                            _saveTimingsAndScheduleAlarms(showToastMessage: true);
+                          },
+                          child: Center(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                'Update $title Time',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                       ),
                     ),
-                    const SizedBox(height: 10),
                   ],
                 ),
               ),
@@ -480,6 +509,63 @@ class _CreateNemazState extends State<CreateNemaz> {
           },
         );
       },
+    );
+  }
+
+  Widget _buildSheetTimeTile({
+    required String label,
+    required String timeText,
+    required IconData icon,
+    required Color accentColor,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: AppColors.kbg,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.kBorder),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(icon, size: 14, color: accentColor),
+                  const SizedBox(width: 5),
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.kSubText,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  timeText,
+                  style: TextStyle(
+                    fontSize: 17.5,
+                    fontWeight: FontWeight.bold,
+                    color: accentColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -506,11 +592,11 @@ class _CreateNemazState extends State<CreateNemaz> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    // Fajr Card (Soft cyan tint icon, mosque)
+                    // Fajr Card
                     _buildPrayerCard(
                       name: 'Fajr',
                       icon: Icons.mosque_rounded,
-                      iconBgColor: const Color(0xFFE0F7FA),
+                      iconBgColor: AppColors.kSecondary,
                       iconColor: AppColors.kPrimary,
                       startTime: fajarStart,
                       endTime: fajarEnd,
@@ -921,24 +1007,24 @@ class _CreateNemazState extends State<CreateNemaz> {
           onTap: onTap,
           borderRadius: BorderRadius.circular(20),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
             child: Row(
               children: [
-                // Left Icon Badge in circle
+                // Left Rounded-Square Icon Badge
                 Container(
-                  width: 48,
-                  height: 48,
+                  width: 42,
+                  height: 42,
                   decoration: BoxDecoration(
                     color: iconBgColor,
-                    shape: BoxShape.circle,
+                    borderRadius: BorderRadius.circular(12),
                   ),
                   child: Center(
-                    child: Icon(icon, color: iconColor, size: 24),
+                    child: Icon(icon, color: iconColor, size: 21),
                   ),
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: 12),
 
-                // Name & Start/End time (FittedBox to prevent any horizontal overflow)
+                // Name & Start -> End time pill
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -946,9 +1032,9 @@ class _CreateNemazState extends State<CreateNemaz> {
                       Text(
                         name,
                         style: const TextStyle(
-                          fontSize: 16,
+                          fontSize: 15,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF0F172A),
+                          color: AppColors.kTextColor,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -959,24 +1045,22 @@ class _CreateNemazState extends State<CreateNemaz> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              'Start Time : ${_formatTime(startTime)}',
+                              _formatTime(startTime),
                               style: const TextStyle(
                                 fontSize: 12.5,
-                                color: Color(0xFF64748B),
-                                fontWeight: FontWeight.w500,
+                                color: AppColors.kPrimary,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
-                            Container(
-                              height: 12,
-                              width: 1.2,
-                              color: const Color(0xFFCBD5E1),
-                              margin: const EdgeInsets.symmetric(horizontal: 8),
+                            const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 6),
+                              child: Icon(Icons.arrow_forward_rounded, size: 12, color: Color(0xFF94A3B8)),
                             ),
                             Text(
-                              'End Time : ${_formatTime(endTime)}',
+                              _formatTime(endTime),
                               style: const TextStyle(
                                 fontSize: 12.5,
-                                color: Color(0xFF64748B),
+                                color: AppColors.kSubText,
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
@@ -989,11 +1073,19 @@ class _CreateNemazState extends State<CreateNemaz> {
 
                 const SizedBox(width: 8),
 
-                // Trailing Chevron Right
-                const Icon(
-                  Icons.arrow_forward_ios_rounded,
-                  size: 15,
-                  color: Color(0xFF94A3B8),
+                // Trailing Edit Pill
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: AppColors.kbg,
+                    borderRadius: BorderRadius.circular(9),
+                    border: Border.all(color: AppColors.kBorder),
+                  ),
+                  child: const Icon(
+                    Icons.edit_rounded,
+                    size: 14,
+                    color: AppColors.kPrimary,
+                  ),
                 ),
               ],
             ),

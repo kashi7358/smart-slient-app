@@ -97,19 +97,10 @@ class _CreateScheduleState extends State<CreateSchedule> {
     );
     if (date == null) return;
 
-    final time = await showTimePicker(
+    final time = await showProTimePicker(
       context: context,
       initialTime: TimeOfDay(hour: startDateTime.hour, minute: startDateTime.minute),
-      builder: (context, child) => Theme(
-        data: Theme.of(context).copyWith(
-          colorScheme: const ColorScheme.light(
-            primary: AppColors.kPrimary,
-            onPrimary: Colors.white,
-            onSurface: Color(0xFF1E293B),
-          ),
-        ),
-        child: child!,
-      ),
+      title: 'Start Time',
     );
     if (time == null) return;
 
@@ -140,19 +131,10 @@ class _CreateScheduleState extends State<CreateSchedule> {
     );
     if (date == null) return;
 
-    final time = await showTimePicker(
+    final time = await showProTimePicker(
       context: context,
       initialTime: TimeOfDay(hour: endDateTime.hour, minute: endDateTime.minute),
-      builder: (context, child) => Theme(
-        data: Theme.of(context).copyWith(
-          colorScheme: const ColorScheme.light(
-            primary: AppColors.kPrimary,
-            onPrimary: Colors.white,
-            onSurface: Color(0xFF1E293B),
-          ),
-        ),
-        child: child!,
-      ),
+      title: 'End Time',
     );
     if (time == null) return;
 
@@ -279,19 +261,19 @@ class _CreateScheduleState extends State<CreateSchedule> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Top Info Card
+                    // Top Info Card (Royal Purple matching app logo)
                     Container(
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                       decoration: BoxDecoration(
                         gradient: const LinearGradient(
-                          colors: [Color(0xFF349CA9), Color(0xFF4DB99D)],
+                          colors: [AppColors.kPrimaryDark, AppColors.kPrimary, AppColors.kPrimaryLight],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
                         borderRadius: BorderRadius.circular(18),
                         boxShadow: [
                           BoxShadow(
-                            color: AppColors.kPrimary.withOpacity(0.3),
+                            color: AppColors.kPrimary.withOpacity(0.28),
                             blurRadius: 14,
                             offset: const Offset(0, 6),
                           ),
@@ -300,14 +282,17 @@ class _CreateScheduleState extends State<CreateSchedule> {
                       child: Row(
                         children: [
                           Container(
-                            padding: const EdgeInsets.all(10),
+                            width: 42,
+                            height: 42,
                             decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.2),
-                              shape: BoxShape.circle,
+                              color: Colors.white.withOpacity(0.18),
+                              borderRadius: BorderRadius.circular(12),
                             ),
-                            child: const Icon(Icons.alarm_add_rounded, color: Colors.white, size: 26),
+                            child: const Center(
+                              child: Icon(Icons.alarm_add_rounded, color: Colors.white, size: 22),
+                            ),
                           ),
-                          const SizedBox(width: 14),
+                          const SizedBox(width: 12),
                           const Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -315,14 +300,14 @@ class _CreateScheduleState extends State<CreateSchedule> {
                                 Text(
                                   'One Time Schedule',
                                   style: TextStyle(
-                                    fontSize: 16,
+                                    fontSize: 15,
                                     fontWeight: FontWeight.bold,
                                     color: Colors.white,
                                   ),
                                 ),
                                 SizedBox(height: 2),
                                 Text(
-                                  'Phone will auto-silent during this single upcoming event',
+                                  'Auto-silent for a single upcoming event',
                                   style: TextStyle(
                                     fontSize: 11.5,
                                     color: Colors.white70,
@@ -335,42 +320,35 @@ class _CreateScheduleState extends State<CreateSchedule> {
                       ),
                     ),
 
-                    const SizedBox(height: 22),
+                    const SizedBox(height: 18),
 
                     // 1. Task Name Input
                     const Text(
                       'Schedule Title',
                       style: TextStyle(
-                        fontSize: 13.5,
+                        fontSize: 13,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF334155),
+                        color: AppColors.kTextColor,
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 7),
                     Container(
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x06000000),
-                            blurRadius: 6,
-                            offset: Offset(0, 2),
-                          ),
-                        ],
+                        border: Border.all(color: AppColors.kBorder),
                       ),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
                       child: Row(
                         children: [
-                          const Icon(Icons.edit_calendar_rounded, color: AppColors.kPrimary, size: 22),
+                          const Icon(Icons.edit_calendar_rounded, color: AppColors.kPrimary, size: 20),
                           const SizedBox(width: 10),
                           Expanded(
                             child: TextFormField(
                               controller: nameController,
-                              style: const TextStyle(fontSize: 14.5, color: Color(0xFF1E293B)),
+                              style: const TextStyle(fontSize: 14.5, color: AppColors.kTextColor),
                               decoration: const InputDecoration(
-                                hintText: "e.g. Doctor Appointment, Exam, Movie",
+                                hintText: "e.g. Doctor Appointment, Exam, Lecture",
                                 hintStyle: TextStyle(fontSize: 13.5, color: Color(0xFF94A3B8)),
                                 border: InputBorder.none,
                               ),
@@ -382,133 +360,114 @@ class _CreateScheduleState extends State<CreateSchedule> {
 
                     const SizedBox(height: 18),
 
-                    // 2. Start Date and Time
+                    // 2. Grouped Start & End Date/Time Card
                     const Text(
-                      'Start Date & Time',
+                      'Schedule Timings',
                       style: TextStyle(
-                        fontSize: 13.5,
+                        fontSize: 13,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF334155),
+                        color: AppColors.kTextColor,
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    InkWell(
-                      onTap: _pickStartDateAndTime,
-                      borderRadius: BorderRadius.circular(14),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: const Color(0xFFE2E8F0)),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x06000000),
-                              blurRadius: 6,
-                              offset: Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                color: AppColors.kPrimary.withOpacity(0.12),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: const Icon(Icons.play_circle_outline_rounded, color: AppColors.kPrimary, size: 20),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                    const SizedBox(height: 7),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: AppColors.kBorder),
+                      ),
+                      child: Column(
+                        children: [
+                          InkWell(
+                            onTap: _pickStartDateAndTime,
+                            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                              child: Row(
                                 children: [
-                                  const Text(
-                                    'Starts at',
-                                    style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    _formatDateTime(startDateTime),
-                                    style: const TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.bold,
-                                      color: Color(0xFF1E293B),
+                                  Container(
+                                    width: 36,
+                                    height: 36,
+                                    decoration: BoxDecoration(
+                                      color: AppColors.kSecondary,
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: const Center(
+                                      child: Icon(Icons.play_circle_outline_rounded, color: AppColors.kPrimary, size: 19),
                                     ),
                                   ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        const Text(
+                                          'Starts at',
+                                          style: TextStyle(fontSize: 11, color: AppColors.kSubText),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          _formatDateTime(startDateTime),
+                                          style: const TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.bold,
+                                            color: AppColors.kTextColor,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const Icon(Icons.chevron_right_rounded, color: Color(0xFF94A3B8), size: 20),
                                 ],
                               ),
                             ),
-                            const Icon(Icons.chevron_right_rounded, color: Color(0xFF94A3B8), size: 22),
-                          ],
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(height: 16),
-
-                    // 3. End Date and Time
-                    const Text(
-                      'End Date & Time',
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF334155),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    InkWell(
-                      onTap: _pickEndDateAndTime,
-                      borderRadius: BorderRadius.circular(14),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: const Color(0xFFE2E8F0)),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x06000000),
-                              blurRadius: 6,
-                              offset: Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                color: AppColors.kPrimary.withOpacity(0.12),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: const Icon(Icons.stop_circle_outlined, color: AppColors.kPrimary, size: 20),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                          ),
+                          const Divider(height: 1, thickness: 1, indent: 62, color: AppColors.kBorder),
+                          InkWell(
+                            onTap: _pickEndDateAndTime,
+                            borderRadius: const BorderRadius.vertical(bottom: Radius.circular(16)),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                              child: Row(
                                 children: [
-                                  const Text(
-                                    'Ends at',
-                                    style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    _formatDateTime(endDateTime),
-                                    style: const TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.bold,
-                                      color: Color(0xFF1E293B),
+                                  Container(
+                                    width: 36,
+                                    height: 36,
+                                    decoration: BoxDecoration(
+                                      color: AppColors.kSecondary,
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: const Center(
+                                      child: Icon(Icons.stop_circle_outlined, color: AppColors.kPrimaryLight, size: 19),
                                     ),
                                   ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        const Text(
+                                          'Ends at',
+                                          style: TextStyle(fontSize: 11, color: AppColors.kSubText),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          _formatDateTime(endDateTime),
+                                          style: const TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.bold,
+                                            color: AppColors.kTextColor,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const Icon(Icons.chevron_right_rounded, color: Color(0xFF94A3B8), size: 20),
                                 ],
                               ),
                             ),
-                            const Icon(Icons.chevron_right_rounded, color: Color(0xFF94A3B8), size: 22),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
 

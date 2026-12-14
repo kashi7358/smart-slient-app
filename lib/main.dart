@@ -21,7 +21,7 @@ import 'package:sound_mode/permission_handler.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
-    await MobileAds.instance.initialize().timeout(const Duration(seconds: 3));
+    await MobileAds.instance.initialize().timeout(const Duration(seconds: 6));
   } catch (_) {}
   var directory = await getApplicationDocumentsDirectory();
   Hive.init(directory.path);

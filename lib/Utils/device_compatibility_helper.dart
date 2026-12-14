@@ -90,6 +90,26 @@ class DeviceCompatibilityHelper {
     } catch (_) {}
   }
 
+  /// Schedule daily pre-prayer notifications (2 minutes before each prayer)
+  static Future<void> schedulePrayerNotifications(
+    List<Map<String, dynamic>> prayers,
+  ) async {
+    if (!Platform.isAndroid) return;
+    try {
+      await _channel.invokeMethod('schedulePrayerNotifications', {
+        'prayers': prayers,
+      });
+    } catch (_) {}
+  }
+
+  /// Cancel all scheduled pre-prayer notifications
+  static Future<void> cancelPrayerNotifications() async {
+    if (!Platform.isAndroid) return;
+    try {
+      await _channel.invokeMethod('cancelPrayerNotifications');
+    } catch (_) {}
+  }
+
   /// Get device brand/manufacturer (e.g. "samsung", "xiaomi", "vivo")
   static Future<String> getDeviceManufacturer() async {
     if (!Platform.isAndroid) return 'Unknown';
