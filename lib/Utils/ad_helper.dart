@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart';
 class AdHelper {
   /// Production AdMob Banner Ad Unit ID
   static const String _prodBannerAdUnitId =
-      'ca-app-pub-9923979057032791/3153557586';
+      'ca-app-pub-9923979057032791/7173446144';
 
   /// Official Google AdMob Test Banner Ad Unit ID for Android
   static const String _testBannerAdUnitId =

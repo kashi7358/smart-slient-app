@@ -2213,7 +2213,7 @@ class _TabBarDemoState extends State<TabBarDemo> with WidgetsBindingObserver {
                   _buildQuickSilentPill(label: '2 Hour', minutes: 120),
                 ],
               ),
-              // AdMob Banner Ad (ca-app-pub-9923979057032791/3153557586)
+              // AdMob Banner Ad (ca-app-pub-9923979057032791/7173446144)
               if (_isAdLoaded && _bannerAd != null) ...[
                 const SizedBox(height: 8),
                 Container(
