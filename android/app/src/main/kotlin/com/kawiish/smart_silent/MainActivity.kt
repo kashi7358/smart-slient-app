@@ -32,6 +32,7 @@ class MainActivity: FlutterActivity() {
     private val LOCATION_REQ_CODE = 5001
     private val NOTIF_REQ_CODE = 5002
     private var pendingLocationResult: MethodChannel.Result? = null
+    private var pendingNotificationResult: MethodChannel.Result? = null
     private var activeLocationListener: LocationListener? = null
     private var activeLocationManager: LocationManager? = null
     private var ringerReceiver: BroadcastReceiver? = null
@@ -310,6 +311,40 @@ class MainActivity: FlutterActivity() {
                 "openAutoStartSettings" -> {
                     result.success(openManufacturerAutoStart())
                 }
+                "hasNotificationPermission" -> {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        val granted = ContextCompat.checkSelfPermission(
+                            this,
+                            Manifest.permission.POST_NOTIFICATIONS
+                        ) == PackageManager.PERMISSION_GRANTED
+                        result.success(granted)
+                    } else {
+                        result.success(true)
+                    }
+                }
+                "requestNotificationPermission" -> {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        val granted = ContextCompat.checkSelfPermission(
+                            this,
+                            Manifest.permission.POST_NOTIFICATIONS
+                        ) == PackageManager.PERMISSION_GRANTED
+                        if (granted) {
+                            result.success(true)
+                        } else {
+                            pendingNotificationResult?.let {
+                                try { it.success(false) } catch (_: Exception) {}
+                            }
+                            pendingNotificationResult = result
+                            ActivityCompat.requestPermissions(
+                                this,
+                                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                                NOTIF_REQ_CODE
+                            )
+                        }
+                    } else {
+                        result.success(true)
+                    }
+                }
                 "openNotificationSettings" -> {
                     try {
                         val intent = Intent().apply {
@@ -327,19 +362,6 @@ class MainActivity: FlutterActivity() {
                 }
                 "schedulePrayerNotifications" -> {
                     try {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            val granted = ContextCompat.checkSelfPermission(
-                                this,
-                                Manifest.permission.POST_NOTIFICATIONS
-                            ) == PackageManager.PERMISSION_GRANTED
-                            if (!granted) {
-                                ActivityCompat.requestPermissions(
-                                    this,
-                                    arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-                                    NOTIF_REQ_CODE
-                                )
-                            }
-                        }
                         val items = call.argument<List<Map<String, Any>>>("prayers") ?: emptyList()
                         for (item in items) {
                             val id = (item["id"] as? Number)?.toInt() ?: continue
@@ -432,6 +454,12 @@ class MainActivity: FlutterActivity() {
                 try { it.success(granted) } catch (_: Exception) {}
             }
             pendingLocationResult = null
+        } else if (requestCode == NOTIF_REQ_CODE) {
+            val granted = grantResults.isNotEmpty() && grantResults.any { it == PackageManager.PERMISSION_GRANTED }
+            pendingNotificationResult?.let {
+                try { it.success(granted) } catch (_: Exception) {}
+            }
+            pendingNotificationResult = null
         }
     }
 

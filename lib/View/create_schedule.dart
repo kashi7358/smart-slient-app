@@ -8,6 +8,7 @@ import 'package:smart_silent/constants.dart';
 import 'package:provider/provider.dart';
 import 'package:smart_silent/Boxes/boxes.dart';
 import 'package:smart_silent/Provider/count_provider.dart';
+import 'package:smart_silent/Utils/device_compatibility_helper.dart';
 import 'package:smart_silent/Utils/one_time_alarm_helper.dart';
 import 'package:smart_silent/Utils/sound_control_helper.dart';
 import 'package:smart_silent/models/schedule_model.dart';
@@ -220,7 +221,11 @@ class _CreateScheduleState extends State<CreateSchedule> {
     );
 
     if (mounted) {
-      Navigator.of(context).pop();
+      await DeviceCompatibilityHelper.ensureRequiredPermissionsOrPrompt(
+        context,
+        includeNotification: false,
+      );
+      if (mounted) Navigator.of(context).pop();
     }
   }
 

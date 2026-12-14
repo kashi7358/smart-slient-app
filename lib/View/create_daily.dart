@@ -5,6 +5,7 @@ import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:smart_silent/Utils/ad_helper.dart';
 import 'package:smart_silent/constants.dart';
 import 'package:smart_silent/models/repeated_model.dart';
+import 'package:smart_silent/Utils/device_compatibility_helper.dart';
 import 'package:smart_silent/Utils/meeting_alarm_helper.dart';
 
 import '../Boxes/boxes.dart';
@@ -155,7 +156,11 @@ class _CreateDailyState extends State<CreateDaily> {
           backgroundColor: AppColors.kPrimary,
           textColor: Colors.white,
         );
-        Navigator.pop(context, true);
+        await DeviceCompatibilityHelper.ensureRequiredPermissionsOrPrompt(
+          context,
+          includeNotification: false,
+        );
+        if (mounted) Navigator.pop(context, true);
       }
       return;
     }
@@ -178,7 +183,11 @@ class _CreateDailyState extends State<CreateDaily> {
         backgroundColor: AppColors.kPrimary,
         textColor: Colors.white,
       );
-      Navigator.pop(context, true);
+      await DeviceCompatibilityHelper.ensureRequiredPermissionsOrPrompt(
+        context,
+        includeNotification: false,
+      );
+      if (mounted) Navigator.pop(context, true);
     }
   }
 

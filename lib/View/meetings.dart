@@ -620,6 +620,8 @@ class _RepeatedState extends State<Repeated> {
       restoreCallback: restoreNormalModeCallback,
     );
 
+    await Fluttertoast.cancel();
+
     if (!activated) {
       Fluttertoast.showToast(
         msg: 'Please grant Do Not Disturb access first',

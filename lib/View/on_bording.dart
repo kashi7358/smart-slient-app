@@ -22,6 +22,8 @@ class _OnBordingScreenState extends State<OnBordingScreen> with WidgetsBindingOb
   bool _isBatteryOptimized = false;
   bool _canExactAlarms = true;
   bool _showExactAlarmCard = false;
+  bool _isNotifGranted = true;
+  bool _showNotifCard = false;
   String _deviceBrand = 'Android';
 
   @override
@@ -73,6 +75,7 @@ class _OnBordingScreenState extends State<OnBordingScreen> with WidgetsBindingOb
 
     final bool battery = await DeviceCompatibilityHelper.isIgnoringBatteryOptimizations();
     final bool exact = await DeviceCompatibilityHelper.canScheduleExactAlarms();
+    final bool notif = await DeviceCompatibilityHelper.hasNotificationPermission();
 
     if (mounted) {
       setState(() {
@@ -80,6 +83,8 @@ class _OnBordingScreenState extends State<OnBordingScreen> with WidgetsBindingOb
         _isBatteryOptimized = battery;
         _canExactAlarms = exact;
         if (!exact) _showExactAlarmCard = true;
+        _isNotifGranted = notif;
+        if (!notif) _showNotifCard = true;
       });
     }
   }
@@ -109,6 +114,11 @@ class _OnBordingScreenState extends State<OnBordingScreen> with WidgetsBindingOb
 
   Future<void> _requestBatteryOptimization() async {
     await DeviceCompatibilityHelper.requestIgnoreBatteryOptimizations();
+  }
+
+  Future<void> _requestNotificationPermission() async {
+    await DeviceCompatibilityHelper.requestNotificationPermission();
+    await _checkPermissions();
   }
 
   Future<void> _openAutoStart() async {
@@ -408,6 +418,24 @@ class _OnBordingScreenState extends State<OnBordingScreen> with WidgetsBindingOb
               grantedText: 'Granted',
               actionText: 'Allow',
               onTap: _requestExactAlarmPermission,
+            ),
+            const SizedBox(height: 14),
+          ],
+
+          // Card 2c: Notifications (Android 13+, only when missing or previously shown)
+          if (_showNotifCard || !_isNotifGranted) ...[
+            _buildPermissionCard(
+              icon: Icons.notifications_active_rounded,
+              iconColor: AppColors.kPrimary,
+              title: 'Prayer Notifications',
+              badgeText: 'REMINDERS',
+              badgeColor: AppColors.kSecondary,
+              badgeTextColor: AppColors.kPrimary,
+              subtitle: 'Notifies you 2 minutes before each prayer time starts.',
+              isGranted: _isNotifGranted,
+              grantedText: 'Granted',
+              actionText: 'Allow',
+              onTap: _requestNotificationPermission,
             ),
             const SizedBox(height: 14),
           ],

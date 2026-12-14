@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:smart_silent/Boxes/boxes.dart';
 import 'package:smart_silent/Provider/count_provider.dart';
+import 'package:smart_silent/Utils/device_compatibility_helper.dart';
 import 'package:smart_silent/Utils/hijri_helper.dart';
 import 'package:smart_silent/Utils/prayer_alarm_helper.dart';
 import 'package:smart_silent/View/setings.dart';
@@ -230,6 +231,10 @@ class _CreateNemazState extends State<CreateNemaz> {
             toastLength: Toast.LENGTH_SHORT,
             backgroundColor: AppColors.kPrimary,
             textColor: Colors.white,
+          );
+          await DeviceCompatibilityHelper.ensureRequiredPermissionsOrPrompt(
+            context,
+            includeNotification: true,
           );
         }
       }

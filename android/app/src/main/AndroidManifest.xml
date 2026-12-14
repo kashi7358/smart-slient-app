@@ -52,7 +52,15 @@
         </receiver>
         <receiver
             android:name="com.kawiish.smartsilent.PrayerNotificationReceiver"
-            android:exported="false" />
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
          <!-- ad mob -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"

@@ -18,6 +18,7 @@ class PrayerNotificationReceiver : BroadcastReceiver() {
 
     companion object {
         const val CHANNEL_ID = "prayer_reminders"
+        const val PREFS_NAME = "SmartSilentNotifs"
         const val EXTRA_NOTIF_ID = "notif_id"
         const val EXTRA_PRAYER_NAME = "prayer_name"
         const val EXTRA_HOUR = "hour"
@@ -60,6 +61,12 @@ class PrayerNotificationReceiver : BroadcastReceiver() {
                 val pendingIntent = PendingIntent.getBroadcast(context, notifId, intent, flags)
 
                 val triggerAtMs = target.timeInMillis
+                // Persist for boot recovery
+                context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    .edit()
+                    .putString("prayer_$notifId", "$prayerName|$hour|$minute")
+                    .apply()
+
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     if (alarmManager.canScheduleExactAlarms()) {
                         alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pendingIntent)
@@ -76,6 +83,10 @@ class PrayerNotificationReceiver : BroadcastReceiver() {
 
         fun cancelNotificationAlarm(context: Context, notifId: Int) {
             try {
+                context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    .edit()
+                    .remove("prayer_$notifId")
+                    .apply()
                 val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
                 val intent = Intent(context, PrayerNotificationReceiver::class.java)
                 val flags = PendingIntent.FLAG_NO_CREATE or
@@ -90,6 +101,26 @@ class PrayerNotificationReceiver : BroadcastReceiver() {
     }
 
     override fun onReceive(context: Context, intent: Intent) {
+        val action = intent.action
+        if (action == Intent.ACTION_BOOT_COMPLETED ||
+            action == Intent.ACTION_MY_PACKAGE_REPLACED ||
+            action == "android.intent.action.QUICKBOOT_POWERON" ||
+            action == "com.htc.intent.action.QUICKBOOT_POWERON"
+        ) {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            for (id in 2101..2105) {
+                val raw = prefs.getString("prayer_$id", null) ?: continue
+                val parts = raw.split("|")
+                if (parts.size == 3) {
+                    val name = parts[0]
+                    val h = parts[1].toIntOrNull() ?: continue
+                    val m = parts[2].toIntOrNull() ?: continue
+                    scheduleDailyPrePrayer(context, id, name, h, m, forceTomorrow = false)
+                }
+            }
+            return
+        }
+
         val notifId = intent.getIntExtra(EXTRA_NOTIF_ID, 2101)
         val prayerName = intent.getStringExtra(EXTRA_PRAYER_NAME) ?: "Prayer"
         val hour = intent.getIntExtra(EXTRA_HOUR, -1)

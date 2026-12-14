@@ -33,6 +33,7 @@ class _SettingsState extends State<Settings> with WidgetsBindingObserver {
   bool _isDndGranted = false;
   bool _isBatteryOptimizedIgnored = false;
   bool _canExactAlarms = true;
+  bool _isNotifGranted = true;
   String _deviceManufacturer = '';
 
   @override
@@ -66,12 +67,14 @@ class _SettingsState extends State<Settings> with WidgetsBindingObserver {
       }
       final battery = await DeviceCompatibilityHelper.isIgnoringBatteryOptimizations();
       final exact = await DeviceCompatibilityHelper.canScheduleExactAlarms();
+      final notif = await DeviceCompatibilityHelper.hasNotificationPermission();
       final manufacturer = await DeviceCompatibilityHelper.getDeviceManufacturer();
       if (mounted) {
         setState(() {
           _isDndGranted = dnd;
           _isBatteryOptimizedIgnored = battery;
           _canExactAlarms = exact;
+          _isNotifGranted = notif;
           _deviceManufacturer = manufacturer;
         });
       }
@@ -347,6 +350,21 @@ class _SettingsState extends State<Settings> with WidgetsBindingObserver {
                       _checkAllPermissions();
                     },
                   ),
+                _buildSettingTile(
+                  icon: Icons.notifications_active_rounded,
+                  iconColor: const Color(0xFF7C3AED),
+                  iconBgColor: const Color(0xFFEDE9FE),
+                  title: 'Prayer Notifications',
+                  subtitle: _isNotifGranted
+                      ? '2-minute pre-prayer reminders enabled'
+                      : 'Allow notifications for prayer reminders',
+                  trailingWidget: _buildStatusPill(_isNotifGranted),
+                  onTap: () async {
+                    await DeviceCompatibilityHelper.requestNotificationPermission();
+                    await Future.delayed(const Duration(milliseconds: 500));
+                    _checkAllPermissions();
+                  },
+                ),
                 if (_deviceManufacturer.isNotEmpty &&
                     _deviceManufacturer.toLowerCase() != 'unknown' &&
                     !_deviceManufacturer.toLowerCase().contains('unknown'))

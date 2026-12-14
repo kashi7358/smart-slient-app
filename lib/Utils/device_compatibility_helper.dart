@@ -82,6 +82,30 @@ class DeviceCompatibilityHelper {
     }
   }
 
+  /// Check whether notification permission is granted (Android 13+)
+  static Future<bool> hasNotificationPermission() async {
+    if (!Platform.isAndroid) return true;
+    try {
+      final bool? result =
+          await _channel.invokeMethod<bool>('hasNotificationPermission');
+      return result ?? true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  /// Request notification permission on Android 13+; opens app notification settings if denied
+  static Future<bool> requestNotificationPermission() async {
+    if (!Platform.isAndroid) return true;
+    try {
+      final bool? granted =
+          await _channel.invokeMethod<bool>('requestNotificationPermission');
+      if (granted == true) return true;
+    } catch (_) {}
+    await openNotificationSettings();
+    return await hasNotificationPermission();
+  }
+
   /// Open app notification settings (Android 13+)
   static Future<void> openNotificationSettings() async {
     if (!Platform.isAndroid) return;
@@ -238,6 +262,179 @@ class DeviceCompatibilityHelper {
             child: const Text('Allow Unrestricted', style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
+      ),
+    );
+  }
+
+  /// Checks DND, Exact Alarms, and Notification permissions when saving schedules.
+  /// If any is missing, shows a concise one-tap prompt so silent & reminders work reliably.
+  static Future<void> ensureRequiredPermissionsOrPrompt(
+    BuildContext context, {
+    bool includeNotification = true,
+  }) async {
+    if (!Platform.isAndroid) return;
+
+    bool dnd = (await PermissionHandler.permissionsGranted) ?? false;
+    if (!dnd) dnd = await hasDndPermission();
+    final bool exact = await canScheduleExactAlarms();
+    final bool notif = includeNotification ? await hasNotificationPermission() : true;
+
+    if (dnd && exact && notif) return;
+    if (!context.mounted) return;
+
+    await showDialog(
+      context: context,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          return AlertDialog(
+            backgroundColor: Colors.white,
+            surfaceTintColor: Colors.transparent,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+            titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+            contentPadding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+            actionsPadding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+            title: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: AppColors.kSecondary,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.verified_user_rounded,
+                    color: AppColors.kPrimary,
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Text(
+                    'Permissions Needed',
+                    style: TextStyle(
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.kTextColor,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Schedule is saved, but allow these so auto-silent & reminders trigger on time:',
+                  style: TextStyle(fontSize: 12.5, color: AppColors.kSubText, height: 1.35),
+                ),
+                const SizedBox(height: 12),
+                if (!dnd)
+                  _buildMissingPermTile(
+                    icon: Icons.do_not_disturb_on_rounded,
+                    title: 'Do Not Disturb Access',
+                    subtitle: 'Required to silence phone',
+                    onTap: () async {
+                      Navigator.pop(dialogCtx);
+                      await openDndSettings();
+                    },
+                  ),
+                if (!exact)
+                  _buildMissingPermTile(
+                    icon: Icons.alarm_on_rounded,
+                    title: 'Alarms & Reminders',
+                    subtitle: 'Required for exact prayer timing',
+                    onTap: () async {
+                      Navigator.pop(dialogCtx);
+                      await requestScheduleExactAlarm();
+                    },
+                  ),
+                if (!notif)
+                  _buildMissingPermTile(
+                    icon: Icons.notifications_active_rounded,
+                    title: 'Notifications',
+                    subtitle: 'For 2-min pre-prayer reminders',
+                    onTap: () async {
+                      final ok = await requestNotificationPermission();
+                      if (ok && ctx.mounted) {
+                        setDialogState(() {});
+                        Navigator.pop(dialogCtx);
+                      }
+                    },
+                  ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogCtx),
+                child: const Text('Later', style: TextStyle(color: AppColors.kSubText)),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  static Widget _buildMissingPermTile({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: AppColors.kbg,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.kBorder),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            children: [
+              Icon(icon, color: AppColors.kPrimary, size: 18),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.kTextColor,
+                      ),
+                    ),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(fontSize: 11, color: AppColors.kSubText),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: AppColors.kPrimary,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Text(
+                  'Allow',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -78,6 +78,9 @@ class _TabBarDemoState extends State<TabBarDemo> with WidgetsBindingObserver {
 
   bool _isLoadingMosques = false;
   int _mosqueFetchGeneration = 0;
+  bool _isDndGranted = true;
+  bool _canExactAlarms = true;
+  bool _isNotifGranted = true;
   String _locationStatusMessage = '';
   String _locationErrorType = '';
   double? _lastUserLat;
@@ -123,6 +126,7 @@ class _TabBarDemoState extends State<TabBarDemo> with WidgetsBindingObserver {
     _calculateDynamicOfflinePrayerTimes();
     _prayerPageController = PageController(initialPage: _activePrayerDotIndex);
     _fetchLiveNearbyMosques();
+    _refreshMissingPermissions();
     SoundControlHelper.syncManualOverrideState();
     try {
       PrayerAlarmHelper.verifyAlarmsOnAppLaunch();
@@ -195,6 +199,7 @@ class _TabBarDemoState extends State<TabBarDemo> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      _refreshMissingPermissions();
       if (!_isAdLoaded && _bannerAd == null) {
         _adRetryCount = 0;
         _initBannerAd();
@@ -870,6 +875,8 @@ class _TabBarDemoState extends State<TabBarDemo> with WidgetsBindingObserver {
       restoreCallback: restoreNormalModeCallback,
     );
 
+    await Fluttertoast.cancel();
+
     if (!activated) {
       Fluttertoast.showToast(
         msg: "Please grant Do Not Disturb access first",
@@ -1339,6 +1346,14 @@ class _TabBarDemoState extends State<TabBarDemo> with WidgetsBindingObserver {
                             padding: const EdgeInsets.symmetric(horizontal: 20.0),
                             child: _buildPrayerCard(),
                           ),
+
+                          if (!_isDndGranted || !_canExactAlarms || !_isNotifGranted) ...[
+                            const SizedBox(height: 10),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                              child: _buildPermissionWarningBanner(),
+                            ),
+                          ],
 
                           const SizedBox(height: 16),
 
@@ -2280,6 +2295,89 @@ class _TabBarDemoState extends State<TabBarDemo> with WidgetsBindingObserver {
                 ),
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _refreshMissingPermissions() async {
+    try {
+      final dnd = await DeviceCompatibilityHelper.hasDndPermission();
+      final exact = await DeviceCompatibilityHelper.canScheduleExactAlarms();
+      final notif = await DeviceCompatibilityHelper.hasNotificationPermission();
+      if (mounted) {
+        setState(() {
+          _isDndGranted = dnd;
+          _canExactAlarms = exact;
+          _isNotifGranted = notif;
+        });
+      }
+    } catch (_) {}
+  }
+
+  Widget _buildPermissionWarningBanner() {
+    String label = 'Allow DND Access for auto-silent';
+    VoidCallback onTap = () => DeviceCompatibilityHelper.openDndSettings();
+    if (!_isDndGranted) {
+      label = 'Allow DND Access so auto-silent works';
+      onTap = () => DeviceCompatibilityHelper.openDndSettings();
+    } else if (!_canExactAlarms) {
+      label = 'Allow Exact Alarms for on-time silent';
+      onTap = () => DeviceCompatibilityHelper.requestScheduleExactAlarm();
+    } else if (!_isNotifGranted) {
+      label = 'Allow Notifications for prayer alerts';
+      onTap = () async {
+        await DeviceCompatibilityHelper.requestNotificationPermission();
+        _refreshMissingPermissions();
+      };
+    }
+
+    return Material(
+      color: const Color(0xFFFFFBEB),
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFFFDE68A)),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.warning_amber_rounded, color: Color(0xFFD97706), size: 18),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF92400E),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppColors.kPrimary,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Text(
+                  'Fix',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
